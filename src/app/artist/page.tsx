@@ -14,6 +14,7 @@ import { ShareProfileCard } from "@/components/share-profile-card";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { ArtistFreelanceOverview } from "@/components/artist-freelance-overview";
 import { summarizeGigAgreements } from "@/lib/gig-earnings";
+import { isArtistMarketplaceActive } from "@/lib/chat-access";
 import { resolveProfileUrl } from "@/lib/profile-url";
 import { isTeamFormat } from "@/lib/event-types";
 import QRCode from "qrcode";
@@ -28,7 +29,7 @@ type PageProps = { searchParams: Promise<{ page?: string }> };
 export default async function ArtistPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const user = await requireRole("ARTIST");
-  const [battleResults, profile, achievements, invitations, gigAgreements, unreadMessages] = await Promise.all([
+  const [battleResults, profile, achievements, invitations, gigAgreements, unreadMessages, unlockedConversations] = await Promise.all([
     prisma.registration.findMany({
       where: { OR: [{ userId: user.id }, { members: { some: { userId: user.id, status: "ACCEPTED" } } }] },
       include: {
@@ -106,7 +107,6 @@ export default async function ArtistPage({ searchParams }: PageProps) {
         city: true,
         country: true,
         experience: true,
-        socialHandle: true,
         keywords: true,
         referral: true,
         skills: true,
@@ -157,6 +157,9 @@ export default async function ArtistPage({ searchParams }: PageProps) {
         readAt: null,
       },
     }),
+    prisma.conversation.count({
+      where: { artistId: user.id, unlockedAt: { not: null } },
+    }),
   ]);
   const totalMatches = battleResults.reduce((sum, r) => sum + r.matchesAsA.length + r.matchesAsB.length, 0);
   const totalWins = battleResults.reduce(
@@ -169,6 +172,8 @@ export default async function ArtistPage({ searchParams }: PageProps) {
   const prizesPending = battleResults.filter((r) => r.matchesWon.length > 0 && r.category.prizePool && !r.category.prizePool.isPaid).length;
   const prizesPaid = battleResults.filter((r) => r.matchesWon.length > 0 && r.category.prizePool?.isPaid).length;
   const gigSummary = summarizeGigAgreements(gigAgreements);
+  const marketplaceActive = isArtistMarketplaceActive(profile?.gigWorkExpiresAt);
+  const chatEnabled = marketplaceActive || unlockedConversations > 0;
 
   const profileUrl = profile?.username ? await resolveProfileUrl(profile.username) : null;
   const profileQr = profileUrl
@@ -366,7 +371,12 @@ export default async function ArtistPage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <ArtistFreelanceOverview summary={gigSummary} unreadMessages={unreadMessages} />
+      <ArtistFreelanceOverview
+        summary={gigSummary}
+        unreadMessages={unreadMessages}
+        chatEnabled={chatEnabled}
+        marketplaceActive={marketplaceActive}
+      />
 
       <section className="mt-section">
         <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">My achievements</p>

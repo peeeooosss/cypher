@@ -5,12 +5,17 @@ import { UpiForm } from "@/components/upi-form";
 import { ChangePasswordForm } from "@/components/change-password-form";
 import { requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { getOrganizerChatAccess } from "@/lib/chat-access";
+import { MessagesPanel } from "@/components/messages-panel";
 import Link from "next/link";
 import { formatLabel } from "@/lib/event-types";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrganizerPage() {
+type PageProps = { searchParams: Promise<{ conversation?: string }> };
+
+export default async function OrganizerPage({ searchParams }: PageProps) {
+  const params = await searchParams;
   const user = await requireRole("ORGANIZER");
   const currentUser = await prisma.user.findUnique({
     where: { id: user.id },
@@ -23,13 +28,23 @@ export default async function OrganizerPage() {
       bio: true,
     },
   });
-  const events = await prisma.event.findMany({
-    where: { organizerId: user.id },
-    include: {
-      categories: { include: { _count: { select: { registrations: true } } } },
-    },
-    orderBy: { startsAt: "asc" },
-  });
+  const [events, chatAccess, unreadMessages] = await Promise.all([
+    prisma.event.findMany({
+      where: { organizerId: user.id },
+      include: {
+        categories: { include: { _count: { select: { registrations: true } } } },
+      },
+      orderBy: { startsAt: "asc" },
+    }),
+    getOrganizerChatAccess(user.id),
+    prisma.message.count({
+      where: {
+        conversation: { organizerId: user.id },
+        senderId: { not: user.id },
+        readAt: null,
+      },
+    }),
+  ]);
 
   return (
     <main className="min-h-screen bg-paper px-md py-section md:px-xl">
@@ -56,6 +71,34 @@ export default async function OrganizerPage() {
           </p>
         </Link>
       </div>
+
+      <section className="mt-section" id="messages">
+        <div className="flex flex-wrap items-center justify-between gap-sm">
+          <div>
+            <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">Messages</p>
+            <p className="mt-xs text-body-sm text-ink-muted">
+              Chat with artists about published gigs or continue an accepted offer.
+            </p>
+          </div>
+          {unreadMessages > 0 ? (
+            <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-accent px-xs font-mono text-[0.65rem] font-bold uppercase text-paper">
+              {unreadMessages} unread
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-lg">
+          <MessagesPanel
+            key={params.conversation ?? "organizer-chat"}
+            role="ORGANIZER"
+            enabled={chatAccess.enabled}
+            lockedTitle="Chatbox locked"
+            lockedMessage="Publish and pay for a gig to message artists. Once a gig is live, your chatbox and artist message buttons unlock."
+            lockedHref="/organizer/gigs"
+            lockedCtaLabel="Publish a gig"
+            initialConversationId={params.conversation ?? null}
+          />
+        </div>
+      </section>
 
       <div className="mt-section">
         <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">Studio profile</p>

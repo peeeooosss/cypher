@@ -49,8 +49,8 @@ export default async function AdminArtistDetailPage({ params }: PageProps) {
             <p className="mt-xs text-body-sm text-ink-muted">
               {[artist.style, artist.crew, artist.city, artist.country, formatExperience(artist.experience)].filter(Boolean).join(" · ") || "—"}
             </p>
-            {artist.socialHandle ? (
-              <p className="mt-xs text-body-sm text-ink-muted">{artist.socialHandle} · {artist.referral ?? "no referral"}</p>
+            {artist.referral ? (
+              <p className="mt-xs text-body-sm text-ink-muted">Referral: {artist.referral}</p>
             ) : null}
             {artist.skills.length > 0 ? (
               <p className="mt-xs text-body-sm text-ink-muted">Skills: {artist.skills.join(", ")}</p>

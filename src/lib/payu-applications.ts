@@ -70,14 +70,31 @@ export async function applyPaymentEffects(metadataRaw: unknown): Promise<void> {
   }
 
   if (purpose === "GIG_CONNECTION" && agreementId) {
-    await prisma.gigAgreement.updateMany({
-      where: { id: agreementId, connectionPaidAt: null },
-      data: {
-        connectionPaidAt: new Date(),
-        connectionPaymentStatus: "VERIFIED",
-        connectionPaymentMethod: "PAYU",
-        connectionPaymentVerifiedBy: "system",
-      },
+    const paidAt = new Date();
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.gigAgreement.findUnique({
+        where: { id: agreementId },
+        select: { applicationId: true },
+      });
+      if (!existing) return;
+
+      await tx.gigAgreement.update({
+        where: { id: agreementId },
+        data: {
+          status: "ACTIVE",
+          connectionPaidAt: paidAt,
+          connectionPaymentStatus: "VERIFIED",
+          connectionPaymentMethod: "PAYU",
+          connectionPaymentVerifiedBy: "system",
+        },
+      });
+
+      if (existing.applicationId) {
+        await tx.conversation.updateMany({
+          where: { applicationId: existing.applicationId },
+          data: { status: "OPEN", unlockedAt: paidAt },
+        });
+      }
     });
   }
 }

@@ -16,7 +16,6 @@ const updateRegistrationSchema = z.object({
   city: z.string().trim().max(120).optional(),
   country: z.string().trim().max(2).optional(),
   experience: z.string().trim().max(50).optional(),
-  socialHandle: z.string().trim().max(120).optional(),
   referral: z.string().trim().max(200).optional(),
 });
 
@@ -128,7 +127,7 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
         if (parsed.data.paid) updateData.status = RegistrationStatus.CONFIRMED;
       }
     }
-    for (const field of ["style", "crew", "city", "country", "experience", "socialHandle", "referral"] as const) {
+    for (const field of ["style", "crew", "city", "country", "experience", "referral"] as const) {
       if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field];
     }
     if (isOwner && parsed.data.paidClaimed !== undefined) {

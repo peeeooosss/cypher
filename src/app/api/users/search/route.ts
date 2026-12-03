@@ -21,11 +21,9 @@ export async function GET(request: Request) {
         city: { not: null },
         country: { not: null },
         experience: { not: null },
-        socialHandle: { not: null },
         OR: [
           { username: { contains: query.toLowerCase(), mode: "insensitive" } },
           { name: { contains: query, mode: "insensitive" } },
-          { socialHandle: { contains: query, mode: "insensitive" } },
         ],
       },
       select: { id: true, username: true, name: true, style: true, crew: true },

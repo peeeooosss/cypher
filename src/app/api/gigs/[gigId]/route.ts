@@ -25,7 +25,6 @@ export async function GET(_: Request, { params }: Context) {
               crew: true,
               city: true,
               experience: true,
-              socialHandle: true,
               skills: true,
             },
           },

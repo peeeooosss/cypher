@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       }),
       prisma.user.findUnique({
         where: { id: user.id },
-        select: { isSuspended: true, name: true, phone: true, style: true, crew: true, city: true, country: true, experience: true, socialHandle: true, referral: true },
+        select: { isSuspended: true, name: true, phone: true, style: true, crew: true, city: true, country: true, experience: true, referral: true },
       }),
     ]);
 
@@ -201,7 +201,6 @@ export async function POST(request: Request) {
             city: profile?.city ?? null,
             country: profile?.country ?? null,
             experience: profile?.experience ?? null,
-            socialHandle: profile?.socialHandle ?? null,
             referral: profile?.referral ?? null,
             paidClaimedAt: parsed.data.claim ? new Date() : null,
             members: {

@@ -275,7 +275,7 @@ export const artistGuideTabs: GuideTab[] = [
       },
       {
         title: "Fill in the details",
-        text: "Set your name, style, years of experience, crew, city, country, social handle, keywords/tags that help people find you, and referral.",
+        text: "Set your name, style, years of experience, crew, city, country, social links, keywords/tags that help people find you, and referral.",
       },
       {
         title: "Add your skills",

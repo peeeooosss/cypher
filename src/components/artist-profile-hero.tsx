@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { MessageArtistDialog } from "@/components/message-artist-dialog";
+
+type MessageAccess = {
+  artistActive: boolean;
+  publishedGigs: { id: string; title: string }[];
+};
 
 interface ArtistProfileHeroProps {
   artist: {
+    id: string;
     name: string | null;
     username: string | null;
     avatarUrl: string | null;
@@ -18,12 +26,19 @@ interface ArtistProfileHeroProps {
     isProfilePublic: boolean;
   };
   isOwnProfile: boolean;
-  canHire: boolean;
+  messageAccess: MessageAccess | null;
   stats: { battles: number; wins: number; achievements: number; joined: Date | null };
 }
 
-export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: ArtistProfileHeroProps) {
+export function ArtistProfileHero({ artist, isOwnProfile, messageAccess, stats }: ArtistProfileHeroProps) {
+  const [messageOpen, setMessageOpen] = useState(false);
   const winRate = stats.battles > 0 ? Math.round((stats.wins / stats.battles) * 100) : 0;
+  const statItems = [
+    { label: "Battles", value: stats.battles },
+    { label: "Wins", value: stats.wins },
+    { label: "Win rate", value: winRate },
+    { label: "Achievements", value: stats.achievements },
+  ].filter((item) => item.value > 0);
   const joinedLabel = stats.joined
     ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(stats.joined))
     : null;
@@ -122,44 +137,33 @@ export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: Arti
                     Edit profile
                   </Link>
                 )}
-                {canHire && (
-                  <Link
-                    href={`/events`}
+                {messageAccess && (
+                  <button
+                    type="button"
+                    onClick={() => setMessageOpen(true)}
                     className="border border-accent bg-accent px-md py-sm font-mono text-[0.7rem] font-bold uppercase tracking-[0.15em] text-paper transition-opacity hover:opacity-80"
                   >
-                    Book {artist.name?.split(" ")[0] ?? "artist"}
-                  </Link>
-                )}
-                {(artist.isProfilePublic || isOwnProfile) && (
-                  <a
-                    href="mailto:joincyphr@gmail.com?subject=Booking request"
-                    className="border border-line px-md py-sm font-mono text-[0.7rem] uppercase tracking-[0.15em] text-ink transition-colors hover:border-accent hover:text-accent"
-                  >
                     Message
-                  </a>
+                  </button>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-sm border-t border-line pt-lg sm:grid-cols-4">
-            <div>
-              <p className="font-display text-title-md text-accent">{stats.battles}</p>
-              <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">Battles</p>
+          {statItems.length > 0 ? (
+            <div className="flex flex-wrap gap-lg border-t border-line pt-lg">
+              {statItems.map((item) => (
+                <div key={item.label} className="min-w-24">
+                  <p className="font-display text-title-md text-accent">
+                    {item.label === "Win rate" ? `${item.value}%` : item.value}
+                  </p>
+                  <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">
+                    {item.label}
+                  </p>
+                </div>
+              ))}
             </div>
-            <div>
-              <p className="font-display text-title-md text-accent">{stats.wins}</p>
-              <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">Wins</p>
-            </div>
-            <div>
-              <p className="font-display text-title-md text-accent">{winRate}%</p>
-              <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">Win rate</p>
-            </div>
-            <div>
-              <p className="font-display text-title-md text-accent">{stats.achievements}</p>
-              <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">Achievements</p>
-            </div>
-          </div>
+          ) : null}
 
           {joinedLabel ? (
             <p className="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">
@@ -168,6 +172,16 @@ export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: Arti
           ) : null}
         </div>
       </div>
+
+      {messageOpen && messageAccess ? (
+        <MessageArtistDialog
+          artistId={artist.id}
+          artistName={artist.name ?? "this artist"}
+          artistActive={messageAccess.artistActive}
+          publishedGigs={messageAccess.publishedGigs}
+          onClose={() => setMessageOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getArtistProfile } from "@/lib/artists";
 import { getCurrentUser } from "@/lib/rbac";
+import { prisma } from "@/lib/prisma";
+import { isArtistMarketplaceActive } from "@/lib/chat-access";
 import { ArtistProfileView } from "@/components/artist-profile-view";
 
 export async function PublicArtistProfile({ userId }: { userId: string }) {
@@ -15,6 +17,15 @@ export async function PublicArtistProfile({ userId }: { userId: string }) {
   const totalWins = artist.registrations.reduce((s, r) => s + r.matchesWon.length, 0);
   const joined = artist.createdAt;
 
+  const publishedGigs =
+    viewer?.role === "ORGANIZER"
+      ? await prisma.gig.findMany({
+          where: { organizerId: viewer.id, feePaid: true, status: { not: "CLOSED" } },
+          select: { id: true, title: true },
+          orderBy: { createdAt: "desc" },
+        })
+      : [];
+
   return (
     <ArtistProfileView
       artist={{
@@ -28,7 +39,6 @@ export async function PublicArtistProfile({ userId }: { userId: string }) {
         city: artist.city,
         country: artist.country,
         experience: artist.experience,
-        socialHandle: artist.socialHandle,
         keywords: artist.keywords,
         bio: artist.bio,
         skills: artist.skills,
@@ -58,7 +68,14 @@ export async function PublicArtistProfile({ userId }: { userId: string }) {
       }))}
       achievements={artist.achievements}
       registrations={artist.registrations}
-      canHire={viewer?.role === "ORGANIZER" || viewer?.role === "ADMIN"}
+      messageAccess={
+        viewer?.role === "ORGANIZER"
+          ? {
+              artistActive: isArtistMarketplaceActive(artist.gigWorkExpiresAt),
+              publishedGigs,
+            }
+          : null
+      }
     />
   );
 }

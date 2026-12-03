@@ -25,16 +25,8 @@ export async function getDirectoryArtists(viewerRole?: UserRole | null): Promise
       city: true,
       country: true,
       experience: true,
-      socialHandle: true,
       keywords: true,
       skills: true,
-      _count: { select: { achievements: true, registrations: true } },
-      registrations: {
-        select: {
-          matchesWon: { select: { id: true } },
-          _count: { select: { matchesAsA: true, matchesAsB: true } },
-        },
-      },
     },
     orderBy: { name: "asc" },
   });
@@ -49,13 +41,8 @@ export async function getDirectoryArtists(viewerRole?: UserRole | null): Promise
     city: u.city,
     country: u.country,
     experience: u.experience,
-    socialHandle: u.socialHandle,
     keywords: u.keywords,
     skills: u.skills,
-    wins: u.registrations.reduce((sum, r) => sum + r.matchesWon.length, 0),
-    matches: u.registrations.reduce((sum, r) => sum + r._count.matchesAsA + r._count.matchesAsB, 0),
-    registrations: u._count.registrations,
-    achievements: u._count.achievements,
   }));
 }
 
@@ -88,13 +75,13 @@ export async function getArtistProfile(userId: string, viewerRole?: UserRole | n
       hourlyRate: true,
       responseTime: true,
       isProfilePublic: true,
+      gigWorkExpiresAt: true,
       createdAt: true,
       style: true,
       crew: true,
       city: true,
       country: true,
       experience: true,
-      socialHandle: true,
       keywords: true,
       skills: true,
       works: {

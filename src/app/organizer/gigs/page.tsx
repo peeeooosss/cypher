@@ -26,7 +26,6 @@ export default async function OrganizerGigsPage() {
                 crew: true,
                 city: true,
                 experience: true,
-                socialHandle: true,
                 skills: true,
                 minJudgingPricePerDay: true,
                 minWorkshopPricePerDay: true,
@@ -49,6 +48,7 @@ export default async function OrganizerGigsPage() {
       },
     }),
   ]);
+  const chatEnabled = gigs.some((gig) => gig.feePaid);
 
   return (
     <main className="min-h-screen bg-paper px-md py-section md:px-xl">
@@ -85,7 +85,14 @@ export default async function OrganizerGigsPage() {
           ) : null}
         </div>
         <div className="mt-lg">
-          <MessagesPanel role="ORGANIZER" />
+          <MessagesPanel
+            role="ORGANIZER"
+            enabled={chatEnabled}
+            lockedTitle="Chatbox locked"
+            lockedMessage="Publish and pay for a gig to message artists and receive replies."
+            lockedHref="/organizer/gigs"
+            lockedCtaLabel="Publish a gig"
+          />
         </div>
       </section>
     </main>

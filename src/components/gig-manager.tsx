@@ -24,7 +24,6 @@ type GigApplication = {
     crew: string | null;
     city: string | null;
     experience: string | null;
-    socialHandle: string | null;
     skills: string[];
     minJudgingPricePerDay: number | null;
     minWorkshopPricePerDay: number | null;

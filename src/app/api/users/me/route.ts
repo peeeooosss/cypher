@@ -4,6 +4,7 @@ import { Skill } from "@/generated/prisma/enums";
 import { badRequest, conflict, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { normalizePhone } from "@/lib/phone";
 import { isReservedUsername } from "@/lib/profile-url";
 
@@ -18,10 +19,11 @@ const nullableString = (max: number) =>
 
 const socialLinksSchema = z.object({
   instagram: z.string().url().nullable().optional(),
+  facebook: z.string().url().nullable().optional(),
   youtube: z.string().url().nullable().optional(),
   soundcloud: z.string().url().nullable().optional(),
   twitter: z.string().url().nullable().optional(),
-}).optional();
+}).nullable().optional();
 
 const usernameSchema = z
   .string()
@@ -45,7 +47,6 @@ const updateMeSchema = z.object({
   city: nullableString(120),
   country: nullableString(120),
   experience: nullableString(50),
-  socialHandle: nullableString(120),
   keywords: nullableString(500),
   referral: nullableString(200),
   skills: z.array(z.enum(Skill)).max(20).optional(),
@@ -72,7 +73,8 @@ export async function PATCH(request: Request) {
       return badRequest(parsed.error.issues[0]?.message ?? "Invalid data");
     }
 
-    const data = { ...parsed.data };
+    const { socialLinks, ...rest } = parsed.data;
+    const data = { ...rest };
     if (data.username !== undefined) {
       const taken = await prisma.user.count({
         where: { username: data.username, NOT: { id: user.id } },
@@ -97,7 +99,12 @@ export async function PATCH(request: Request) {
 
     const updated = await prisma.user.update({
       where: { id: user.id },
-      data,
+      data: {
+        ...data,
+        ...(socialLinks !== undefined
+          ? { socialLinks: socialLinks === null ? Prisma.DbNull : socialLinks }
+          : {}),
+      },
       select: {
         id: true,
         name: true,
@@ -111,7 +118,6 @@ export async function PATCH(request: Request) {
         city: true,
         country: true,
         experience: true,
-        socialHandle: true,
         keywords: true,
         referral: true,
         skills: true,

@@ -3,6 +3,7 @@ import { skillLabel } from "@/lib/skills";
 
 const SOCIAL_LABELS: Record<string, string> = {
   instagram: "Instagram",
+  facebook: "Facebook",
   youtube: "YouTube",
   soundcloud: "SoundCloud",
   twitter: "X / Twitter",
@@ -16,7 +17,6 @@ interface ArtistProfileSnapshotProps {
     country: string | null;
     experience: string | null;
     skills: string[];
-    socialHandle: string | null;
     socialLinks: Record<string, string> | null;
     hourlyRate: number | null;
     responseTime: string | null;
@@ -95,13 +95,10 @@ export function ArtistProfileSnapshot({ artist, joined }: ArtistProfileSnapshotP
         </div>
       ) : null}
 
-      {(artist.socialHandle || socialEntries.length > 0) ? (
+      {socialEntries.length > 0 ? (
         <div className="border border-line bg-paper-soft p-md">
           <p className="font-mono text-[0.7rem] uppercase tracking-[0.15em] text-ink-muted">Connect</p>
           <div className="mt-md space-y-sm">
-            {artist.socialHandle ? (
-              <p className="font-mono text-[0.7rem] text-accent">@{artist.socialHandle.replace(/^@/, "")}</p>
-            ) : null}
             {socialEntries.map(([key, url]) => (
               <a
                 key={key}

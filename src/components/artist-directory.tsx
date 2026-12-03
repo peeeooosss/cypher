@@ -15,13 +15,8 @@ export type DirectoryArtist = {
   city: string | null;
   country: string | null;
   experience: string | null;
-  socialHandle: string | null;
   keywords: string | null;
   skills: string[];
-  wins: number;
-  matches: number;
-  registrations: number;
-  achievements: number;
 };
 
 export function ArtistDirectory({
@@ -54,7 +49,6 @@ export function ArtistDirectory({
         artist.crew,
         artist.city,
         artist.country,
-        artist.socialHandle,
         artist.keywords,
         ...artist.skills,
       ]
@@ -77,7 +71,7 @@ export function ArtistDirectory({
       <div className="flex flex-wrap items-center gap-md">
         <input
           className="min-w-0 flex-1 border border-line bg-paper px-md py-sm text-body-sm focus:border-accent"
-          placeholder="Search name, @username, handle, style, crew, city, country, keywords, skills..."
+          placeholder="Search name, @username, style, crew, city, country, keywords, skills..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -148,9 +142,6 @@ export function ArtistDirectory({
                   {artist.username ? (
                     <p className="truncate font-mono text-[0.7rem] text-ink-muted">@{artist.username}</p>
                   ) : null}
-                  {artist.socialHandle ? (
-                    <p className="truncate font-mono text-[0.7rem] text-accent">{artist.socialHandle}</p>
-                  ) : null}
                 </div>
               </div>
               <p className="mt-sm text-body-sm text-ink-muted">
@@ -170,24 +161,6 @@ export function ArtistDirectory({
                   ))}
                 </div>
               )}
-              <div className="mt-lg grid grid-cols-4 gap-sm border-t border-line pt-md">
-                <div>
-                  <p className="font-display text-title-sm text-accent">{artist.wins}</p>
-                  <p className="font-mono text-[0.55rem] uppercase text-ink-muted">Wins</p>
-                </div>
-                <div>
-                  <p className="font-display text-title-sm">{artist.matches}</p>
-                  <p className="font-mono text-[0.55rem] uppercase text-ink-muted">Battles</p>
-                </div>
-                <div>
-                  <p className="font-display text-title-sm">{artist.registrations}</p>
-                  <p className="font-mono text-[0.55rem] uppercase text-ink-muted">Events</p>
-                </div>
-                <div>
-                  <p className="font-display text-title-sm">{artist.achievements}</p>
-                  <p className="font-mono text-[0.55rem] uppercase text-ink-muted">Achiev.</p>
-                </div>
-              </div>
             </Link>
           ))}
         </div>

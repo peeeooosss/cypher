@@ -19,7 +19,6 @@ export type ArtistProfile = {
   city: string | null;
   country: string | null;
   experience: string | null;
-  socialHandle: string | null;
   keywords: string | null;
   referral: string | null;
   skills: string[];
@@ -38,7 +37,6 @@ const PROFILE_FIELDS: Array<{
   { name: "crew", label: "Crew", placeholder: "e.g. Soul Mechanics" },
   { name: "city", label: "City", placeholder: "e.g. Guwahati" },
   { name: "country", label: "Country", placeholder: "e.g. India" },
-  { name: "socialHandle", label: "Social handle", placeholder: "@yourname" },
   { name: "keywords", label: "Keywords / tags — helps people find you", placeholder: "e.g. breaking, popping, Mumbai, House battles" },
   { name: "referral", label: "How did you hear about us?", placeholder: "e.g. Instagram, Friend" },
 ];
@@ -276,11 +274,13 @@ export function ArtistProfileForm({ profile }: { profile: ArtistProfile }) {
     const yt = getStr("socialLinks.youtube");
     const sc = getStr("socialLinks.soundcloud");
     const tw = getStr("socialLinks.twitter");
+    const fb = getStr("socialLinks.facebook");
     if (ig) socialLinks.instagram = ig;
+    if (fb) socialLinks.facebook = fb;
     if (yt) socialLinks.youtube = yt;
     if (sc) socialLinks.soundcloud = sc;
     if (tw) socialLinks.twitter = tw;
-    if (Object.keys(socialLinks).length > 0) body.socialLinks = socialLinks;
+    body.socialLinks = Object.keys(socialLinks).length > 0 ? socialLinks : null;
 
     try {
       const res = await fetch("/api/users/me", {
@@ -618,6 +618,16 @@ export function ArtistProfileForm({ profile }: { profile: ArtistProfile }) {
                 name="socialLinks.instagram"
                 defaultValue={profile.socialLinks?.instagram ?? ""}
                 placeholder="https://instagram.com/yourname"
+              />
+            </label>
+            <label className="block">
+              <span className="font-mono text-[0.65rem] uppercase text-ink-muted">Facebook</span>
+              <input
+                type="url"
+                className="mt-xs w-full border border-line bg-paper px-md py-sm text-body-sm"
+                name="socialLinks.facebook"
+                defaultValue={profile.socialLinks?.facebook ?? ""}
+                placeholder="https://facebook.com/yourname"
               />
             </label>
             <label className="block">

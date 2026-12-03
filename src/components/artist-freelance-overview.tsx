@@ -23,9 +23,13 @@ function MoneyValue({ totals }: { totals: CurrencyTotal[] }) {
 export function ArtistFreelanceOverview({
   summary,
   unreadMessages,
+  chatEnabled,
+  marketplaceActive,
 }: {
   summary: ArtistGigSummary;
   unreadMessages: number;
+  chatEnabled: boolean;
+  marketplaceActive: boolean;
 }) {
   return (
     <section className="mt-section border border-line bg-paper-soft p-lg" id="freelance-work">
@@ -104,7 +108,7 @@ export function ArtistFreelanceOverview({
           <div>
             <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">Messages</p>
             <p className="mt-xs text-body-sm text-ink-muted">
-              Chat with organizers after an offer is accepted and the connection fee is verified.
+              Message organizers about active gigs. Existing unlocked conversations stay available.
             </p>
           </div>
           {unreadMessages > 0 ? (
@@ -113,8 +117,21 @@ export function ArtistFreelanceOverview({
             </span>
           ) : null}
         </div>
+        {!marketplaceActive && chatEnabled ? (
+          <div className="mt-md border border-accent/40 bg-accent/5 p-md text-body-sm text-ink-muted">
+            Marketplace access is inactive, so new chats are paused. Your existing unlocked
+            conversations are still available.
+          </div>
+        ) : null}
         <div className="mt-md">
-          <MessagesPanel role="ARTIST" />
+          <MessagesPanel
+            role="ARTIST"
+            enabled={chatEnabled}
+            lockedTitle="Chatbox locked"
+            lockedMessage="Enable marketplace access for 3 months to message organizers and receive gig chats."
+            lockedHref="/artist/gig-bill"
+            lockedCtaLabel="Enable marketplace"
+          />
         </div>
       </div>
     </section>

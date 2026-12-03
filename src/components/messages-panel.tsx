@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePricing } from "@/components/pricing-provider";
 import { formatInr } from "@/lib/money";
 import { PayUCheckout } from "@/components/payu-checkout";
@@ -35,11 +36,27 @@ type Thread = {
   } | null;
 };
 
-export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
+export function MessagesPanel({
+  role,
+  enabled = true,
+  lockedTitle = "Chat is locked",
+  lockedMessage = "Complete the steps above to unlock your chatbox.",
+  lockedHref,
+  lockedCtaLabel = "Continue",
+  initialConversationId = null,
+}: {
+  role: "ORGANIZER" | "ARTIST";
+  enabled?: boolean;
+  lockedTitle?: string;
+  lockedMessage?: string;
+  lockedHref?: string;
+  lockedCtaLabel?: string;
+  initialConversationId?: string | null;
+}) {
   const pricing = usePricing();
   const gigConnectionFee = pricing.gigConnectionFee;
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(initialConversationId);
   const [thread, setThread] = useState<Thread | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -47,6 +64,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
   const [error, setError] = useState("");
 
   async function loadConversations() {
+    if (!enabled) return;
     try {
       const res = await fetch("/api/conversations");
       if (!res.ok) {
@@ -63,6 +81,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
   }
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     async function poll() {
       try {
@@ -86,7 +105,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
       cancelled = true;
       clearInterval(interval);
     };
-  }, []);
+  }, [enabled]);
 
   async function openConversation(id: string) {
     setActiveId(id);
@@ -106,7 +125,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
   }
 
   useEffect(() => {
-    if (!activeId) return;
+    if (!enabled || !activeId) return;
     let cancelled = false;
     async function pollThread() {
       try {
@@ -132,7 +151,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [activeId]);
+  }, [activeId, enabled]);
 
   function dedupeMessages(prev: Thread["messages"], next: Thread["messages"]) {
     const byId = new Map(prev.map((m) => [m.id, m]));
@@ -180,6 +199,23 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
   const activeConv = conversations.find((c) => c.id === activeId);
   const totalUnread = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
+  if (!enabled) {
+    return (
+      <div className="border border-line bg-paper-soft p-lg">
+        <p className="font-display text-title-md uppercase">{lockedTitle}</p>
+        <p className="mt-sm max-w-2xl text-body-sm text-ink-muted">{lockedMessage}</p>
+        {lockedHref ? (
+          <Link
+            href={lockedHref}
+            className="mt-md inline-block border border-accent px-md py-sm font-mono text-[0.7rem] font-bold uppercase tracking-[0.15em] text-accent transition-colors hover:bg-accent hover:text-paper"
+          >
+            {lockedCtaLabel}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-md lg:grid-cols-[16rem_1fr]">
       <div className="border border-line bg-paper-soft p-md">
@@ -195,7 +231,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
           <p className="mt-sm text-body-sm text-ink-muted">Loading...</p>
         ) : conversations.length === 0 ? (
           <p className="mt-sm text-body-sm text-ink-muted">
-            No conversations yet. They appear after an offer is accepted.
+            No conversations yet. They appear after a gig offer is accepted or you message an artist.
           </p>
         ) : (
           <ul className="mt-sm space-y-xs">

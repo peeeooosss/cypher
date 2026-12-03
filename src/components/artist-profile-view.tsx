@@ -45,7 +45,6 @@ interface ArtistProfileViewProps {
     city: string | null;
     country: string | null;
     experience: string | null;
-    socialHandle: string | null;
     keywords: string | null;
     bio: string | null;
     skills: string[];
@@ -59,7 +58,10 @@ interface ArtistProfileViewProps {
   works: ArtistProfileWork[];
   achievements: Achievement[];
   registrations: BattleRegistration[];
-  canHire: boolean;
+  messageAccess: {
+    artistActive: boolean;
+    publishedGigs: { id: string; title: string }[];
+  } | null;
 }
 
 export function ArtistProfileView({
@@ -68,22 +70,29 @@ export function ArtistProfileView({
   works,
   achievements,
   registrations,
-  canHire,
+  messageAccess,
 }: ArtistProfileViewProps) {
-  const [tab, setTab] = useState<Tab>(works.length > 0 ? "Works" : "About");
+  const availableTabs = TABS.filter((item) => {
+    if (item === "About") return Boolean(artist.bio || artist.keywords);
+    if (item === "Works") return works.length > 0;
+    if (item === "Achievements") return achievements.length > 0;
+    return registrations.length > 0;
+  });
+  const tabs: readonly Tab[] = availableTabs.length > 0 ? availableTabs : ["About"];
+  const [tab, setTab] = useState<Tab>(tabs.includes("Works") ? "Works" : tabs[0]);
 
   return (
     <main className="min-h-screen bg-paper">
       <ArtistProfileHero
         artist={artist}
         isOwnProfile={artist.isOwnProfile}
-        canHire={canHire}
+        messageAccess={messageAccess}
         stats={stats}
       />
 
       <nav className="sticky top-0 z-30 mt-lg border-y border-line bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl overflow-x-auto px-md md:px-xl">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               type="button"

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { badRequest, forbidden, notFound, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { getArtistChatAccess, getOrganizerChatAccess } from "@/lib/chat-access";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -26,6 +27,21 @@ export async function GET(_: Request, { params }: Context) {
     });
 
     if (!conversation) return notFound("Conversation");
+
+    if (user.role === "ORGANIZER") {
+      const access = await getOrganizerChatAccess(user.id);
+      if (!access.enabled) {
+        return NextResponse.json({ error: "Publish and pay for a gig to use chat." }, { status: 403 });
+      }
+    } else if (user.role === "ARTIST") {
+      const access = await getArtistChatAccess(user.id);
+      if (!access.active && !conversation.unlockedAt) {
+        return NextResponse.json(
+          { error: "Enable marketplace access to unlock this conversation." },
+          { status: 403 },
+        );
+      }
+    }
 
     const otherParty =
       user.id === conversation.organizerId
@@ -106,6 +122,22 @@ export async function POST(request: Request, { params }: Context) {
       select: { id: true, unlockedAt: true },
     });
     if (!conversation) return forbidden();
+
+    if (user.role === "ORGANIZER") {
+      const access = await getOrganizerChatAccess(user.id);
+      if (!access.enabled) {
+        return NextResponse.json({ error: "Publish and pay for a gig to use chat." }, { status: 403 });
+      }
+    } else if (user.role === "ARTIST") {
+      const access = await getArtistChatAccess(user.id);
+      if (!access.active && !conversation.unlockedAt) {
+        return NextResponse.json(
+          { error: "Enable marketplace access to reply to this conversation." },
+          { status: 403 },
+        );
+      }
+    }
+
     if (!conversation.unlockedAt) {
       return NextResponse.json(
         { error: "This chat unlocks after the connection fee is paid." },
