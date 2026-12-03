@@ -27,6 +27,11 @@ export async function GET(_: Request, { params }: Context) {
 
     if (!conversation) return notFound("Conversation");
 
+    const otherParty =
+      user.id === conversation.organizerId
+        ? conversation.artist.name ?? "Artist"
+        : conversation.organizer.name ?? "Organizer";
+
     if (!conversation.unlockedAt) {
       const agreement = conversation.applicationId
         ? await prisma.gigAgreement.findUnique({
@@ -45,6 +50,7 @@ export async function GET(_: Request, { params }: Context) {
       return NextResponse.json({
         id: conversation.id,
         gigTitle: conversation.gig?.title ?? null,
+        otherParty,
         organizerName: conversation.organizer.name ?? "Organizer",
         artistName: conversation.artist.name ?? "Artist",
         messages: [],
@@ -71,6 +77,7 @@ export async function GET(_: Request, { params }: Context) {
     return NextResponse.json({
       id: conversation.id,
       gigTitle: conversation.gig?.title ?? null,
+      otherParty,
       organizerName: conversation.organizer.name ?? "Organizer",
       artistName: conversation.artist.name ?? "Artist",
       messages: conversation.messages,

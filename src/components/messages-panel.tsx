@@ -19,6 +19,7 @@ type ConversationSummary = {
 type Thread = {
   id: string;
   gigTitle: string | null;
+  otherParty: string;
   organizerName: string;
   artistName: string;
   myId: string;
@@ -295,7 +296,7 @@ export function MessagesPanel({ role }: { role: "ORGANIZER" | "ARTIST" }) {
         ) : (
           <div className="flex h-full flex-col">
             <p className="font-mono text-[0.7rem] uppercase text-ink-muted">
-              {thread?.gigTitle ?? "Gig"} · with {thread?.myId === thread?.organizerName ? thread?.artistName : thread?.organizerName}
+              {thread?.gigTitle ?? "Gig"} · with {thread?.otherParty}
             </p>
             <div className="mt-md flex-1 space-y-sm overflow-y-auto">
               {thread?.messages.length === 0 ? (

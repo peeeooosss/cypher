@@ -3,7 +3,6 @@ import { SignOutButton } from "@/components/sign-out-button";
 import { ArtistProfileForm, type ArtistProfile } from "@/components/artist-profile-form";
 import { ArtistWorks } from "@/components/artist-works";
 import { ArtistAchievements, type Achievement } from "@/components/artist-achievements";
-import { MarketplaceComingSoon } from "@/components/marketplace-coming-soon";
 import { requireRole } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Pagination } from "@/components/pagination";
@@ -13,6 +12,8 @@ import { ArtistEventCard } from "@/components/artist-event-card";
 import { AccountDetails } from "@/components/account-details";
 import { ShareProfileCard } from "@/components/share-profile-card";
 import { ChangePasswordForm } from "@/components/change-password-form";
+import { ArtistFreelanceOverview } from "@/components/artist-freelance-overview";
+import { summarizeGigAgreements } from "@/lib/gig-earnings";
 import { resolveProfileUrl } from "@/lib/profile-url";
 import { isTeamFormat } from "@/lib/event-types";
 import QRCode from "qrcode";
@@ -27,7 +28,7 @@ type PageProps = { searchParams: Promise<{ page?: string }> };
 export default async function ArtistPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const user = await requireRole("ARTIST");
-  const [battleResults, profile, achievements, invitations] = await Promise.all([
+  const [battleResults, profile, achievements, invitations, gigAgreements, unreadMessages] = await Promise.all([
     prisma.registration.findMany({
       where: { OR: [{ userId: user.id }, { members: { some: { userId: user.id, status: "ACCEPTED" } } }] },
       include: {
@@ -140,6 +141,22 @@ export default async function ArtistPage({ searchParams }: PageProps) {
       },
       orderBy: { invitedAt: "desc" },
     }),
+    prisma.gigAgreement.findMany({
+      where: { artistId: user.id },
+      select: {
+        offerAmount: true,
+        currency: true,
+        status: true,
+        paymentStatus: true,
+      },
+    }),
+    prisma.message.count({
+      where: {
+        conversation: { artistId: user.id },
+        senderId: { not: user.id },
+        readAt: null,
+      },
+    }),
   ]);
   const totalMatches = battleResults.reduce((sum, r) => sum + r.matchesAsA.length + r.matchesAsB.length, 0);
   const totalWins = battleResults.reduce(
@@ -151,6 +168,7 @@ export default async function ArtistPage({ searchParams }: PageProps) {
   );
   const prizesPending = battleResults.filter((r) => r.matchesWon.length > 0 && r.category.prizePool && !r.category.prizePool.isPaid).length;
   const prizesPaid = battleResults.filter((r) => r.matchesWon.length > 0 && r.category.prizePool?.isPaid).length;
+  const gigSummary = summarizeGigAgreements(gigAgreements);
 
   const profileUrl = profile?.username ? await resolveProfileUrl(profile.username) : null;
   const profileQr = profileUrl
@@ -348,6 +366,8 @@ export default async function ArtistPage({ searchParams }: PageProps) {
         </div>
       </section>
 
+      <ArtistFreelanceOverview summary={gigSummary} unreadMessages={unreadMessages} />
+
       <section className="mt-section">
         <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">My achievements</p>
         <div className="mt-lg">
@@ -356,10 +376,6 @@ export default async function ArtistPage({ searchParams }: PageProps) {
       </section>
 
       <ArtistWorks />
-
-       <MarketplaceComingSoon compact />
-       <MarketplaceComingSoon variant="rates" compact />
-
-</main>
+    </main>
   );
 }
