@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { MessageArtistDialog } from "@/components/message-artist-dialog";
+import { OPEN_CHAT_EVENT, type ChatOpenDetail } from "@/lib/chat-events";
 
 type MessageAccess = {
   artistActive: boolean;
@@ -31,7 +30,6 @@ interface ArtistProfileHeroProps {
 }
 
 export function ArtistProfileHero({ artist, isOwnProfile, messageAccess, stats }: ArtistProfileHeroProps) {
-  const [messageOpen, setMessageOpen] = useState(false);
   const winRate = stats.battles > 0 ? Math.round((stats.wins / stats.battles) * 100) : 0;
   const statItems = [
     { label: "Battles", value: stats.battles },
@@ -140,7 +138,20 @@ export function ArtistProfileHero({ artist, isOwnProfile, messageAccess, stats }
                 {messageAccess && (
                   <button
                     type="button"
-                    onClick={() => setMessageOpen(true)}
+                    onClick={() =>
+                      window.dispatchEvent(
+                        new CustomEvent<ChatOpenDetail>(OPEN_CHAT_EVENT, {
+                          detail: {
+                            compose: {
+                              artistId: artist.id,
+                              artistName: artist.name ?? "this artist",
+                              artistActive: messageAccess.artistActive,
+                              publishedGigs: messageAccess.publishedGigs,
+                            },
+                          },
+                        }),
+                      )
+                    }
                     className="border border-accent bg-accent px-md py-sm font-mono text-[0.7rem] font-bold uppercase tracking-[0.15em] text-paper transition-opacity hover:opacity-80"
                   >
                     Message
@@ -172,16 +183,6 @@ export function ArtistProfileHero({ artist, isOwnProfile, messageAccess, stats }
           ) : null}
         </div>
       </div>
-
-      {messageOpen && messageAccess ? (
-        <MessageArtistDialog
-          artistId={artist.id}
-          artistName={artist.name ?? "this artist"}
-          artistActive={messageAccess.artistActive}
-          publishedGigs={messageAccess.publishedGigs}
-          onClose={() => setMessageOpen(false)}
-        />
-      ) : null}
     </section>
   );
 }

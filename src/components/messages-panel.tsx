@@ -44,6 +44,7 @@ export function MessagesPanel({
   lockedHref,
   lockedCtaLabel = "Continue",
   initialConversationId = null,
+  onUnreadChange,
 }: {
   role: "ORGANIZER" | "ARTIST";
   enabled?: boolean;
@@ -52,6 +53,7 @@ export function MessagesPanel({
   lockedHref?: string;
   lockedCtaLabel?: string;
   initialConversationId?: string | null;
+  onUnreadChange?: (count: number) => void;
 }) {
   const pricing = usePricing();
   const gigConnectionFee = pricing.gigConnectionFee;
@@ -71,7 +73,9 @@ export function MessagesPanel({
         setError(await responseError(res, "Failed to load conversations."));
         return;
       }
-      setConversations(await res.json());
+      const next = (await res.json()) as ConversationSummary[];
+      setConversations(next);
+      onUnreadChange?.(next.reduce((sum, conversation) => sum + conversation.unreadCount, 0));
       setError("");
     } catch {
       setError("Network error. Please try again.");
@@ -118,6 +122,7 @@ export function MessagesPanel({
         return;
       }
       setThread(await res.json());
+      await loadConversations();
     } catch {
       setThread(null);
       setError("Network error. Please try again.");

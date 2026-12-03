@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/ui/toast";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { MobileNav } from "@/components/mobile-nav";
+import { ChatDock } from "@/components/chat-dock";
 import { fontDisplay, fontSans } from "@/lib/fonts";
 
 export const metadata: Metadata = {
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Nav />
                 {children}
                 <MobileNav />
+                <ChatDock />
                 <Footer />
               </ToastProvider>
             </Providers>

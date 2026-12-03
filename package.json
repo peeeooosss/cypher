@@ -13,6 +13,7 @@
     "lint": "eslint",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx -r dotenv/config prisma/seed.ts",
+    "db:mock": "tsx -r dotenv/config scripts/upsert-mock-marketplace.ts",
     "socket": "tsx server/socket.ts",
     "socket:dev": "tsx watch server/socket.ts",
     "test:e2e": "playwright test",

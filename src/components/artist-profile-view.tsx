@@ -30,8 +30,7 @@ type BattleRegistration = {
   matchesAsB: Array<{ id: string; round: number; status: string; competitorA: { user: { name: string | null } } | null; winner: { userId: string } | null }>;
 };
 
-const TABS = ["About", "Works", "Achievements", "Battles"] as const;
-type Tab = (typeof TABS)[number];
+type ProfileSectionKey = "about" | "works" | "achievements" | "battles";
 
 interface ArtistProfileViewProps {
   artist: {
@@ -72,14 +71,53 @@ export function ArtistProfileView({
   registrations,
   messageAccess,
 }: ArtistProfileViewProps) {
-  const availableTabs = TABS.filter((item) => {
-    if (item === "About") return Boolean(artist.bio || artist.keywords);
-    if (item === "Works") return works.length > 0;
-    if (item === "Achievements") return achievements.length > 0;
-    return registrations.length > 0;
+  const sections = [
+    {
+      key: "about" as const,
+      label: "About",
+      available: Boolean(artist.bio || artist.keywords),
+      count: null,
+      content: <ArtistProfileAbout bio={artist.bio} keywords={artist.keywords} />,
+    },
+    {
+      key: "works" as const,
+      label: "Works",
+      available: works.length > 0,
+      count: works.length,
+      content: <ArtistProfileWorks works={works} />,
+    },
+    {
+      key: "achievements" as const,
+      label: "Achievements",
+      available: achievements.length > 0,
+      count: achievements.length,
+      content: <AchievementsSection achievements={achievements} />,
+    },
+    {
+      key: "battles" as const,
+      label: "Battles",
+      available: registrations.length > 0,
+      count: registrations.length,
+      content: (
+        <BattlesSection registrations={registrations} artistId={artist.id} joined={stats.joined} />
+      ),
+    },
+  ].filter((section) => section.available);
+
+  const visibleSections = sections.length > 0 ? sections : [
+    {
+      key: "about" as const,
+      label: "About",
+      available: true,
+      count: null,
+      content: <ArtistProfileAbout bio={artist.bio} keywords={artist.keywords} />,
+    },
+  ];
+
+  const [openSection, setOpenSection] = useState<ProfileSectionKey | null>(() => {
+    const preferred = visibleSections.find((section) => section.key === "works") ?? visibleSections[0];
+    return preferred?.key ?? null;
   });
-  const tabs: readonly Tab[] = availableTabs.length > 0 ? availableTabs : ["About"];
-  const [tab, setTab] = useState<Tab>(tabs.includes("Works") ? "Works" : tabs[0]);
 
   return (
     <main className="min-h-screen bg-paper">
@@ -90,38 +128,54 @@ export function ArtistProfileView({
         stats={stats}
       />
 
-      <nav className="sticky top-0 z-30 mt-lg border-y border-line bg-paper/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl overflow-x-auto px-md md:px-xl">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`relative whitespace-nowrap px-lg py-md font-mono text-[0.7rem] uppercase tracking-[0.15em] transition-colors ${
-                tab === t ? "text-accent" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              {t}
-              {t === "Works" && <span className="ml-xs text-ink-muted">({works.length})</span>}
-              {t === "Achievements" && <span className="ml-xs text-ink-muted">({achievements.length})</span>}
-              {tab === t && <span className="absolute inset-x-lg bottom-0 h-0.5 bg-accent" />}
-            </button>
-          ))}
-        </div>
-      </nav>
-
       <div className="mx-auto max-w-7xl px-md py-section md:px-xl">
         <div className="grid gap-lg lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="min-w-0">
-            {tab === "About" && <ArtistProfileAbout bio={artist.bio} keywords={artist.keywords} />}
-
-            {tab === "Works" && <ArtistProfileWorks works={works} />}
-
-            {tab === "Achievements" && <AchievementsSection achievements={achievements} />}
-
-            {tab === "Battles" && (
-              <BattlesSection registrations={registrations} artistId={artist.id} joined={stats.joined} />
-            )}
+          <div className="min-w-0 space-y-sm">
+            {visibleSections.map((section) => {
+              const isOpen = openSection === section.key;
+              const panelId = `profile-${section.key}-panel`;
+              return (
+                <section
+                  key={section.key}
+                  id={`profile-${section.key}`}
+                  className="scroll-mt-24 border border-line bg-paper-soft"
+                >
+                  <h2>
+                    <button
+                      type="button"
+                      aria-controls={panelId}
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenSection(isOpen ? null : section.key)}
+                      className="flex w-full items-center justify-between gap-md px-lg py-md text-left transition-colors hover:text-accent"
+                    >
+                      <span className="flex items-center gap-sm">
+                        <span className="font-display text-title-md uppercase">{section.label}</span>
+                        {section.count != null ? (
+                          <span className="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">
+                            ({section.count})
+                          </span>
+                        ) : null}
+                      </span>
+                      <svg
+                        aria-hidden
+                        className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        strokeWidth={1.75}
+                        stroke="currentColor"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-7 7-7-7" />
+                      </svg>
+                    </button>
+                  </h2>
+                  {isOpen ? (
+                    <div id={panelId} className="border-t border-line p-lg">
+                      {section.content}
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
           </div>
           <ArtistProfileSnapshot artist={artist} joined={stats.joined} />
         </div>

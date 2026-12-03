@@ -7,6 +7,7 @@ import {
   Skill,
   EventType,
   CategoryFormat,
+  GigStatus,
   RegistrationMemberRole,
   RegistrationMemberStatus,
 } from "../src/generated/prisma/enums";
@@ -100,6 +101,22 @@ const organizer2 = await prisma.user.create({
   },
 });
 
+const mockOrganizer = await prisma.user.create({
+  data: {
+    email: "mock-organizer@joincyphr.in",
+    name: "CYPHR Mock Organizer",
+    role: UserRole.ORGANIZER,
+    passwordHash,
+    emailVerifiedAt: now,
+    phone: "+919810000099",
+    whatsappNumber: "+919810000099",
+    studioName: "CYPHR Test Studio",
+    city: "Mumbai",
+    country: "India",
+    bio: "Mock organizer for testing gigs, marketplace messaging, and chat notifications.",
+  },
+});
+
 // ============================================================
 // 4. ARTISTS (20)
 // ============================================================
@@ -160,7 +177,36 @@ for (const [idx, def] of artistDefs.entries()) {
   artists.push(user);
 }
 
-console.log("Created 2 organizers + 20 artists.");
+const marketplaceExpiresAt = new Date(now);
+marketplaceExpiresAt.setMonth(marketplaceExpiresAt.getMonth() + 3);
+
+const switchArtist = await prisma.user.create({
+  data: {
+    email: "switch@joincyphr.in",
+    phone: "+919864854481",
+    whatsappNumber: "+919864854481",
+    name: "SWITCH",
+    username: "peeeooosss",
+    role: UserRole.ARTIST,
+    passwordHash,
+    emailVerifiedAt: now,
+    style: "Hip-Hop",
+    city: "Mumbai",
+    country: "India",
+    experience: "PRO",
+    referral: "Instagram",
+    skills: [Skill.DANCER, Skill.CHOREOGRAPHER],
+    bio: "Marketplace-enabled test artist for the mock organizer workflow.",
+    gigWorkPaymentStatus: "VERIFIED",
+    gigWorkPaidAt: now,
+    gigWorkEnabledAt: now,
+    gigWorkExpiresAt: marketplaceExpiresAt,
+    gigWorkPaymentMethod: "MOCK",
+    gigWorkPaymentVerifiedBy: "seed",
+  },
+});
+
+console.log("Created 3 organizers (including mock) + 20 artists + marketplace-enabled SWITCH.");
 
 // ============================================================
 // 5. EVENTS
@@ -600,18 +646,62 @@ for (const def of achievementData) {
   });
 }
 
-console.log("Created achievements. No gigs seeded — organizers can post them when ready.");
+console.log("Created achievements.");
+
+// ============================================================
+// 8. MOCK MARKETPLACE WORKFLOW
+// ============================================================
+const mockGig = await prisma.gig.create({
+  data: {
+    organizerId: mockOrganizer.id,
+    title: "Mock Gig: Hip-Hop Workshop",
+    description:
+      "A paid mock gig for testing the full workflow: artist messaging, unread notifications, proposals, agreements, and organizer chat.",
+    skillsRequired: [Skill.DANCER, Skill.CHOREOGRAPHER],
+    location: "Mumbai",
+    budget: 15000,
+    currency: "INR",
+    startsAt: future(14),
+    status: GigStatus.OPEN,
+    feePaid: true,
+    feePaidAt: now,
+    feePaymentStatus: "VERIFIED",
+    feePaymentMethod: "MOCK",
+    feePaymentVerifiedBy: "seed",
+  },
+});
+
+const mockConversation = await prisma.conversation.create({
+  data: {
+    organizerId: mockOrganizer.id,
+    artistId: switchArtist.id,
+    gigId: mockGig.id,
+    status: "OPEN",
+    unlockedAt: now,
+  },
+});
+
+await prisma.message.create({
+  data: {
+    conversationId: mockConversation.id,
+    senderId: mockOrganizer.id,
+    body: "Hi SWITCH, we'd love to book you for the mock gig. Are you available?",
+  },
+});
+
+console.log("Created mock organizer, paid gig, and unread SWITCH conversation.");
 
 // ============================================================
 // DONE
 // ============================================================
 console.log("\n=== Seed Complete ===");
 console.log("1 admin   → admin@joincyphr.in");
-console.log("2 orgs    → organizer@joincyphr.in | organizer2@joincyphr.in");
+console.log("3 orgs    → organizer@joincyphr.in | organizer2@joincyphr.in | mock-organizer@joincyphr.in");
 console.log("1 artist  → artist@joincyphr.in (+19 background artists)");
+console.log("1 test    → SWITCH (@peeeooosss, marketplace enabled)");
 console.log(`password  → ${password}`);
 console.log("4 events: Battle + Dance Comp + Music Comp + Workshop");
 console.log("50+ registrations across all events");
-console.log("0 gigs | 5 achievements | 0 gig applications");
+console.log("1 mock gig | 1 unread conversation | 5 achievements | 0 gig applications");
 
 await prisma.$disconnect();
