@@ -8,7 +8,7 @@ const authProxy = withAuth({
     authorized({ req, token }) {
       const pathname = req.nextUrl.pathname;
 
-      if (pathname.startsWith("/artist/directory")) {
+      if (pathname.startsWith("/artist/directory") || /^\/artist\/@[^/]+\/?$/.test(pathname)) {
         return true;
       }
 

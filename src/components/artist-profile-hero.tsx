@@ -5,6 +5,7 @@ import Link from "next/link";
 interface ArtistProfileHeroProps {
   artist: {
     name: string | null;
+    username: string | null;
     avatarUrl: string | null;
     coverUrl: string | null;
     style: string | null;
@@ -23,6 +24,9 @@ interface ArtistProfileHeroProps {
 
 export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: ArtistProfileHeroProps) {
   const winRate = stats.battles > 0 ? Math.round((stats.wins / stats.battles) * 100) : 0;
+  const joinedLabel = stats.joined
+    ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(stats.joined))
+    : null;
 
   return (
     <section className="relative">
@@ -61,6 +65,12 @@ export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: Arti
                 <h1 className="mt-xs font-display text-display-lg uppercase md:text-display-xl">
                   {artist.name ?? "Unnamed artist"}
                 </h1>
+                {artist.username ? (
+                  <p className="mt-xs font-mono text-body-sm text-ink-muted">
+                    @{artist.username}
+                    {artist.isProfilePublic ? <span className="ml-sm text-accent">Public portfolio</span> : null}
+                  </p>
+                ) : null}
                 <div className="mt-md flex flex-wrap items-center gap-x-lg gap-y-2 text-body-sm text-ink-muted">
                   {artist.style && (
                     <span className="flex items-center gap-1">
@@ -150,6 +160,12 @@ export function ArtistProfileHero({ artist, isOwnProfile, canHire, stats }: Arti
               <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">Achievements</p>
             </div>
           </div>
+
+          {joinedLabel ? (
+            <p className="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">
+              On CYPHR since {joinedLabel}
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

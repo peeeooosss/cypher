@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArtistProfileHero } from "@/components/artist-profile-hero";
 import { ArtistProfileAbout } from "@/components/artist-profile-about";
 import { ArtistProfileWorks, type ArtistProfileWork } from "@/components/artist-profile-works";
+import { ArtistProfileSnapshot } from "@/components/artist-profile-snapshot";
 import { formatDate, formatFee } from "@/lib/format";
 
 type Achievement = {
@@ -101,27 +102,20 @@ export function ArtistProfileView({
       </nav>
 
       <div className="mx-auto max-w-7xl px-md py-section md:px-xl">
-        {tab === "About" && (
-          <ArtistProfileAbout
-            bio={artist.bio}
-            keywords={artist.keywords}
-            socialHandle={artist.socialHandle}
-            skills={artist.skills}
-            socialLinks={artist.socialLinks}
-            hourlyRate={artist.hourlyRate}
-            responseTime={artist.responseTime}
-          />
-        )}
+        <div className="grid gap-lg lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0">
+            {tab === "About" && <ArtistProfileAbout bio={artist.bio} keywords={artist.keywords} />}
 
-        {tab === "Works" && <ArtistProfileWorks works={works} />}
+            {tab === "Works" && <ArtistProfileWorks works={works} />}
 
-        {tab === "Achievements" && (
-          <AchievementsSection achievements={achievements} />
-        )}
+            {tab === "Achievements" && <AchievementsSection achievements={achievements} />}
 
-        {tab === "Battles" && (
-          <BattlesSection registrations={registrations} artistId={artist.id} joined={stats.joined} />
-        )}
+            {tab === "Battles" && (
+              <BattlesSection registrations={registrations} artistId={artist.id} joined={stats.joined} />
+            )}
+          </div>
+          <ArtistProfileSnapshot artist={artist} joined={stats.joined} />
+        </div>
       </div>
     </main>
   );
@@ -187,6 +181,8 @@ function BattlesSection({
         const allMatches = [...reg.matchesAsA, ...reg.matchesAsB].sort(
           (a, b) => a.round - b.round || a.id.localeCompare(b.id),
         );
+        const wins = allMatches.filter((match) => match.winner?.userId === artistId).length;
+        const completedMatches = allMatches.filter((match) => match.status === "COMPLETE").length;
         return (
           <article key={reg.id} className="border border-line bg-paper-soft p-lg">
             <div className="flex flex-wrap items-start justify-between gap-sm">
@@ -196,6 +192,12 @@ function BattlesSection({
                   {reg.category.name}
                   {reg.category.prizePool ? ` · ${reg.category.prizePool.isPaid ? "Prize paid" : "Prize pending"}` : ""}
                 </p>
+                {allMatches.length > 0 ? (
+                  <p className="mt-xs font-mono text-[0.65rem] uppercase tracking-[0.1em] text-accent">
+                    {wins} {wins === 1 ? "win" : "wins"} · {completedMatches} completed{" "}
+                    {completedMatches === 1 ? "battle" : "battles"}
+                  </p>
+                ) : null}
               </div>
               <span className="font-mono text-[0.65rem] uppercase tracking-[0.1em] text-ink-muted">
                 {formatDate(reg.createdAt)}

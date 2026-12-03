@@ -12,7 +12,7 @@ export default async function LegacyArtistProfilePage({ params }: PageProps) {
   const artist = await getArtistProfile(userId, undefined);
 
   if (artist?.username) {
-    redirect(`/artist/@${artist.username}`);
+    redirect(`/artist/@${encodeURIComponent(artist.username)}`);
   }
 
   return <PublicArtistProfile userId={userId} />;

@@ -30,7 +30,15 @@ export function ArtistProfileWorks({ works }: ArtistProfileWorksProps) {
 
   return (
     <div className="space-y-lg">
-      <div className="grid gap-md sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="flex flex-wrap items-end justify-between gap-sm">
+        <div>
+          <p className="font-mono text-body-sm uppercase tracking-[0.18em] text-ink-muted">Portfolio</p>
+          <p className="mt-xs text-body-sm text-ink-muted">
+            {works.length} {works.length === 1 ? "published work" : "published works"}
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-md sm:grid-cols-2 lg:grid-cols-3">
         {works.map((work) => (
           <article
             key={work.id}
@@ -39,6 +47,7 @@ export function ArtistProfileWorks({ works }: ArtistProfileWorksProps) {
           >
             <div className="relative aspect-video overflow-hidden bg-line">
               {work.thumbnailUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={work.thumbnailUrl}
                   alt={work.title}
