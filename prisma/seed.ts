@@ -11,6 +11,7 @@ import {
   RegistrationMemberRole,
   RegistrationMemberStatus,
 } from "../src/generated/prisma/enums";
+import { DEMO_ARTIST_PASSWORD, upsertDemoArtists } from "../scripts/demo-artist-data";
 
 const password = process.env.SEED_PASSWORD ?? "Cypher@2026";
 const connectionString = process.env.DATABASE_URL;
@@ -206,7 +207,13 @@ const switchArtist = await prisma.user.create({
   },
 });
 
-console.log("Created 3 organizers (including mock) + 20 artists + marketplace-enabled SWITCH.");
+const demoArtists = await upsertDemoArtists(prisma, {
+  passwordHash,
+  now,
+  expiresAt: marketplaceExpiresAt,
+});
+
+console.log("Created 3 organizers (including mock) + 20 artists + marketplace-enabled SWITCH + demo portfolios.");
 
 // ============================================================
 // 5. EVENTS
@@ -703,5 +710,18 @@ console.log(`password  → ${password}`);
 console.log("4 events: Battle + Dance Comp + Music Comp + Workshop");
 console.log("50+ registrations across all events");
 console.log("1 mock gig | 1 unread conversation | 5 achievements | 0 gig applications");
+console.log("\n=== Demo artist portfolios ===");
+for (const a of demoArtists) {
+  console.log(`${a.name} (@${a.username}) → ${a.email} / ${a.phone.replace(/^\+91/, "")} / ${a.password}`);
+}
+console.log("\n=== Mock login credentials ===");
+console.log(`admin          : 9810000000 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`organizer      : 9810000001 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`organizer2     : 9810000002 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`mock organizer : 9810000099 / ${password}`);
+console.log(`SWITCH artist  : 9864854481 / @Brock000`);
+for (const a of demoArtists) {
+  console.log(`${a.username.padEnd(14)}: ${a.phone.replace(/^\+91/, "")} / ${a.password}`);
+}
 
 await prisma.$disconnect();

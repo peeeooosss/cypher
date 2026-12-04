@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { hash } from "bcryptjs";
 import { GigStatus, Skill, UserRole } from "../src/generated/prisma/enums";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { DEMO_ARTIST_PASSWORD, upsertDemoArtists } from "./demo-artist-data";
 
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL must be configured");
@@ -180,6 +181,8 @@ if (messageCount === 0) {
   });
 }
 
+const demoArtists = await upsertDemoArtists(prisma, { passwordHash, now, expiresAt });
+
 console.log("=== Mock marketplace workflow ready ===");
 console.log(`organizer: ${organizer.email}`);
 console.log(`phone    : ${mockOrganizerPhone}`);
@@ -188,5 +191,24 @@ console.log(`gig      : ${gig.title} (${gig.id})`);
 console.log(`artist   : ${switchArtist.name ?? "SWITCH"} (@${switchArtist.username ?? "peeeooosss"})`);
 console.log(`market   : VERIFIED until ${expiresAt.toISOString()}`);
 console.log(`chat     : ${conversation.id}`);
+console.log("");
+console.log("=== Demo artist portfolios ===");
+for (const a of demoArtists) {
+  console.log(`${a.name} (@${a.username})`);
+  console.log(`  email   : ${a.email}`);
+  console.log(`  phone   : ${a.phone.replace(/^\+91/, "")}`);
+  console.log(`  password: ${a.password}`);
+  console.log(`  profile : /artist/${a.username}`);
+}
+console.log("");
+console.log("=== Mock login credentials ===");
+console.log(`admin          : 9810000000 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`organizer      : 9810000001 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`organizer2     : 9810000002 / ${DEMO_ARTIST_PASSWORD}`);
+console.log(`mock organizer : 9810000099 / ${password}`);
+console.log(`SWITCH artist  : 9864854481 / @Brock000`);
+for (const a of demoArtists) {
+  console.log(`${a.username.padEnd(14)}: ${a.phone.replace(/^\+91/, "")} / ${a.password}`);
+}
 
 await prisma.$disconnect();
