@@ -55,7 +55,7 @@ export function ArtistProfileHero({ artist, isOwnProfile, messageAccess, stats }
         </div>
       )}
 
-      <div className={`mx-auto max-w-7xl px-md md:px-xl ${artist.coverUrl ? "-mt-20 md:-mt-24" : "pt-section"}`}>
+      <div className={`relative z-10 mx-auto max-w-7xl px-md md:px-xl ${artist.coverUrl ? "-mt-20 md:-mt-24" : "pt-section"}`}>
         <div className="flex flex-col gap-lg">
           <div className="flex flex-col gap-lg lg:flex-row lg:items-end lg:justify-between">
             <div className="flex flex-col gap-lg lg:flex-row lg:items-end lg:gap-lg">
