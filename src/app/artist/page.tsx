@@ -192,7 +192,9 @@ export default async function ArtistPage({ searchParams }: PageProps) {
       <div className="mt-lg flex flex-wrap items-end justify-between gap-md">
         <div>
           <h1 className="font-display text-display-lg uppercase">Find your next battle.</h1>
-          <p className="mt-sm text-body-sm text-ink-muted">Signed in as {user.email ?? user.phone}</p>
+          <p className="mt-sm text-body-sm text-ink-muted">
+            Signed in as {user.email ?? user.phone ?? (profile?.username ? `@${profile.username}` : "Artist")}
+          </p>
         </div>
         <div className="flex flex-wrap gap-sm">
           <Link

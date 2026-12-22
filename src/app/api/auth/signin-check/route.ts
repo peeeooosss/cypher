@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { badRequest } from "@/lib/api";
-import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/phone";
+import { findAuthCandidates } from "@/lib/login-identifier";
 
 const checkSchema = z.object({
-  identifier: z.string().trim().min(10),
+  identifier: z.string().trim().min(3),
   password: z.string().min(1),
 });
 
@@ -14,26 +13,12 @@ export async function POST(request: Request) {
   const parsed = checkSchema.safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {
-    return badRequest("Enter a valid phone number and password");
+    return badRequest("Enter a valid phone number or username and password");
   }
 
   const { identifier, password } = parsed.data;
 
-  const phone = normalizePhone(identifier);
-  let candidates = phone
-    ? await prisma.user.findMany({
-        where: { phone },
-        select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true, passwordHash: true },
-      })
-    : [];
-
-  if (candidates.length === 0 && identifier.includes("@")) {
-    const emailUser = await prisma.user.findUnique({
-      where: { email: identifier.toLowerCase() },
-      select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true, passwordHash: true },
-    });
-    if (emailUser) candidates = [emailUser];
-  }
+  const candidates = await findAuthCandidates(identifier);
 
   const matches = [];
   for (const candidate of candidates) {

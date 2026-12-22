@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Skill } from "@/generated/prisma/enums";
-import { badRequest, conflict, serverError, unauthorized } from "@/lib/api";
+import { badRequest, conflict, forbidden, isUniqueConstraintError, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
@@ -39,7 +39,7 @@ const usernameSchema = z
 const updateMeSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   username: usernameSchema.optional(),
-  phone: z.string().optional(),
+  phone: z.string().nullable().optional(),
   upiId: nullableString(120),
   whatsappNumber: nullableString(20),
   style: nullableString(80),
@@ -84,17 +84,37 @@ export async function PATCH(request: Request) {
       }
     }
     if (data.phone !== undefined) {
-      const normalized = normalizePhone(data.phone);
-      if (!normalized) {
+      if (user.role !== "ARTIST") {
+        return forbidden();
+      }
+
+      const rawPhone = data.phone?.trim() ?? "";
+      const normalized = rawPhone ? normalizePhone(rawPhone) : null;
+      if (rawPhone && !normalized) {
         return badRequest("Enter a valid 10-digit mobile number.");
       }
-      const sameRole = await prisma.user.count({
-        where: { phone: normalized, role: user.role, NOT: { id: user.id } },
-      });
-      if (sameRole > 0) {
-        return conflict(`That phone number is already used by another ${user.role === "ARTIST" ? "Artist" : "Organizer"}`);
+
+      if (normalized) {
+        const sameRole = await prisma.user.count({
+          where: { phone: normalized, role: user.role, NOT: { id: user.id } },
+        });
+        if (sameRole > 0) {
+          return conflict("That phone number is already used by another Artist");
+        }
       }
+
+      const current = await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { phone: true, whatsappNumber: true },
+      });
+      const whatsappMatchesPhone = Boolean(current?.whatsappNumber && current.whatsappNumber === current.phone);
+
       data.phone = normalized;
+      if (normalized && (!current?.whatsappNumber || whatsappMatchesPhone)) {
+        data.whatsappNumber = normalized;
+      } else if (!normalized && whatsappMatchesPhone) {
+        data.whatsappNumber = null;
+      }
     }
 
     const updated = await prisma.user.update({
@@ -135,6 +155,9 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json(updated);
   } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      return conflict("That phone number or username is already in use");
+    }
     console.error(error);
     return serverError();
   }

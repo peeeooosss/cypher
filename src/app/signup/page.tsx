@@ -25,11 +25,14 @@ export default function SignupPage() {
       return;
     }
 
+    const phone = String(formData.get("phone") ?? "").trim();
+
     const body: Record<string, unknown> = {
-      phone: formData.get("phone"),
       password,
       role,
     };
+
+    if (phone) body.phone = phone;
 
     const username = String(formData.get("username") ?? "").trim().toLowerCase();
     if (username) body.username = username;
@@ -64,7 +67,7 @@ export default function SignupPage() {
           Create an account to host battles, enter the floor, or take the stage.
         </p>
         <p className="mt-xs text-body-sm text-ink-muted">
-          Just a username and mobile number — no email needed. You can add an email later in your dashboard.
+          Artists only need a username and password — phone number is optional and can be added later in your dashboard. Organizers need a mobile number.
         </p>
 
         <div className="mt-xl grid grid-cols-2 gap-sm" role="tablist" aria-label="Account type">
@@ -103,9 +106,9 @@ export default function SignupPage() {
             <span className="mt-xs block text-[0.65rem] font-normal normal-case text-ink-muted">You can set your display name later in your dashboard.</span>
           </label>
           <label className="block w-full text-body-sm font-bold uppercase">
-            Phone number
+            Phone number {role === "ARTIST" ? "(optional)" : ""}
             <input
-              required
+              required={role !== "ARTIST"}
               autoComplete="tel"
               className="mt-sm block w-full border border-line bg-paper px-md py-md text-body-md outline-none focus:border-accent"
               inputMode="numeric"
@@ -115,7 +118,11 @@ export default function SignupPage() {
               placeholder="10-digit mobile number"
               type="tel"
             />
-            <span className="mt-xs block text-[0.65rem] font-normal normal-case text-ink-muted">We&rsquo;ll use this to sign you in and reach you on WhatsApp.</span>
+            <span className="mt-xs block text-[0.65rem] font-normal normal-case text-ink-muted">
+              {role === "ARTIST"
+                ? "Optional — add it later in your dashboard to sign in with it and get WhatsApp updates."
+                : "We&rsquo;ll use this to sign you in and reach you on WhatsApp."}
+            </span>
           </label>
           <label className="block w-full text-body-sm font-bold uppercase">
             Password
@@ -146,7 +153,11 @@ export default function SignupPage() {
           {accountCreated ? (
             <div className="border border-accent p-md text-body-sm">
               <p className="font-bold uppercase text-accent">Account created. Welcome to the circle.</p>
-              <p className="mt-sm text-ink-muted">Sign in with your phone number to get started.</p>
+              <p className="mt-sm text-ink-muted">
+                {role === "ARTIST"
+                  ? "Sign in with your username, or your phone number if you added one."
+                  : "Sign in with your phone number to get started."}
+              </p>
               <a
                 className="mt-md inline-block border border-accent bg-accent px-lg py-md text-button-md font-bold uppercase text-paper"
                 href="/login"

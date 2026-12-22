@@ -5,14 +5,17 @@ import { UserRole } from "@/generated/prisma/enums";
 import { badRequest, conflict, isUniqueConstraintError, serverError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { isReservedUsername } from "@/lib/profile-url";
 
 const signupSchema = z.object({
-    phone: z
+    phone: z.string().trim().optional().nullable(),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+    username: z
       .string()
       .trim()
-      .regex(/^\+?[0-9]{10,13}$/, "Enter a valid mobile number (10 digits)"),
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,30}$/, "Username must use 3–30 letters, numbers, or underscores"),
+      .toLowerCase()
+      .regex(/^[a-z0-9_]{3,30}$/, "Username must use 3–30 letters, numbers, or underscores")
+      .refine((value) => !isReservedUsername(value), "That username is reserved"),
     role: z.enum([UserRole.ORGANIZER, UserRole.ARTIST]),
   });
 
@@ -29,24 +32,30 @@ export async function POST(request: Request) {
   }
 
   const { phone, password, role, username } = parsed.data;
-  const normalizedPhone = normalizePhone(phone);
+  const normalizedPhone = phone ? normalizePhone(phone) : null;
 
-  if (!normalizedPhone) {
+  if (phone && !normalizedPhone) {
     return badRequest("Enter a valid Indian mobile number");
   }
 
+  if (role === UserRole.ORGANIZER && !normalizedPhone) {
+    return badRequest("Phone number is required for Organizer accounts");
+  }
+
   try {
-    const existing = await prisma.user.findMany({
-      where: { phone: normalizedPhone },
-      select: { role: true },
-    });
+    if (normalizedPhone) {
+      const existing = await prisma.user.findMany({
+        where: { phone: normalizedPhone },
+        select: { role: true },
+      });
 
-    if (existing.some((user) => user.role === role)) {
-      return conflict(`That phone number is already registered as an ${ROLE_LABEL[role]}`);
-    }
+      if (existing.some((user) => user.role === role)) {
+        return conflict(`That phone number is already registered as an ${ROLE_LABEL[role]}`);
+      }
 
-    if (existing.length >= 2) {
-      return conflict("This phone number is already linked to two profiles");
+      if (existing.length >= 2) {
+        return conflict("This phone number is already linked to two profiles");
+      }
     }
 
     const user = await prisma.user.create({
@@ -65,7 +74,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...user }, { status: 201 });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
-      return conflict("That username is already in use");
+      const target = String(error.meta?.target ?? "");
+      return conflict(target.includes("phone") ? "That phone number is already in use" : "That username is already in use");
     }
 
     console.error(error);

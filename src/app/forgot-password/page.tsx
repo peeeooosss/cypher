@@ -13,9 +13,11 @@ export default function ForgotPasswordPage() {
     event.preventDefault();
     setError("");
 
-    const phone = identifier.replace(/\D/g, "");
-    if (phone.length !== 10) {
-      setError("Enter a valid 10-digit mobile number.");
+    const trimmed = identifier.trim();
+    const phone = trimmed.replace(/\D/g, "");
+    const username = trimmed.toLowerCase().replace(/^@+/, "");
+    if (phone.length !== 10 && !/^[a-z0-9_]{3,30}$/.test(username)) {
+      setError("Enter a valid 10-digit mobile number or username.");
       return;
     }
 
@@ -25,11 +27,11 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/auth/forgot-password/lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ identifier: trimmed }),
       });
 
       if (res.status === 404) {
-        setError("Number not registered");
+        setError("Account not found");
         setIsSubmitting(false);
         return;
       }
@@ -41,7 +43,7 @@ export default function ForgotPasswordPage() {
       }
 
       const message = encodeURIComponent(
-        `Hi Admin, I forgot my CYPHR password. My registered phone number: ${phone}. Please help me reset it.`,
+        `Hi Admin, I forgot my CYPHR password. My username or registered phone number: ${trimmed}. Please help me reset it.`,
       );
       const href = `https://wa.me/${WHATSAPP_NUMBER}?text=${message}`;
       window.open(href, "_blank", "noopener,noreferrer");
@@ -58,22 +60,19 @@ export default function ForgotPasswordPage() {
         <p className="font-display text-title-md uppercase tracking-[-0.08em]">CYPHR</p>
         <h1 className="mt-xl font-display text-display-lg uppercase">Forgot Password</h1>
         <p className="mt-sm text-body-sm text-ink-muted">
-          Enter your registered phone number. We&apos;ll open a message to the admin with your number so they can help reset your password.
+          Enter your username or registered phone number. We&apos;ll open a message to the admin with it so they can help reset your password.
         </p>
 
         <form className="mt-xl flex w-full flex-col gap-6" onSubmit={handleSubmit}>
           <label className="block w-full text-body-sm font-bold uppercase">
-            Phone number
+            Phone number or username
             <input
               required
-              autoComplete="tel"
+              autoComplete="username"
               className="mt-sm block w-full border border-line bg-paper px-md py-md text-body-md outline-none focus:border-accent"
-              inputMode="numeric"
-              maxLength={10}
               name="identifier"
-              pattern="[0-9]{10}"
-              placeholder="10-digit mobile number"
-              type="tel"
+              placeholder="Username or 10-digit mobile number"
+              type="text"
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
             />

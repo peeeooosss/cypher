@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 const password = process.env.E2E_PASSWORD ?? "";
 
-async function signIn(page: Page, phone: string) {
+async function signIn(page: Page, identifier: string) {
   await page.goto("/login");
-  await page.getByLabel("Phone number").fill(phone);
+  await page.getByLabel("Phone number or username").fill(identifier);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
 }
@@ -28,7 +28,7 @@ test.describe("CallOut core flow", () => {
 
     // A single submit must authenticate and redirect straight to the role home.
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByText("Invalid phone number or password.")).toHaveCount(0);
+    await expect(page.getByText("Invalid phone number, username, or password.")).toHaveCount(0);
     await page.goto("/artist");
     await expect(page.getByRole("heading", { name: "Find your next battle." })).toBeVisible();
   });
@@ -50,6 +50,32 @@ test.describe("CallOut core flow", () => {
     await page.locator('input[name="name"]').fill("1v1 Popping");
     await page.getByRole("button", { name: "Add category" }).click();
     await expect(page.getByText("1v1 Popping")).toBeVisible();
+  });
+
+  test("artist can sign up without a phone, sign in by username, and edit phone", async ({ page }) => {
+    test.skip(!password, "Set E2E_PASSWORD to run authenticated tests");
+    const username = `e2e_${Date.now().toString().slice(-8)}`;
+
+    await page.goto("/signup");
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByLabel("Confirm password").fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText("Account created. Welcome to the circle.")).toBeVisible();
+
+    await page.goto("/login");
+    await signIn(page, username);
+    await expect(page).toHaveURL(/\/artist/);
+
+    await page.getByRole("button", { name: "Add phone number" }).click();
+    await page.getByLabel("10-digit mobile number").fill("9810000099");
+    await page.getByRole("button", { name: "Save phone number" }).click();
+    await expect(page.getByText("Phone number updated.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit phone number" }).click();
+    await page.getByLabel("10-digit mobile number").fill("");
+    await page.getByRole("button", { name: "Save phone number" }).click();
+    await expect(page.getByText("Phone number removed.")).toBeVisible();
   });
 
   test("artist can access the artist space but not organizer routes", async ({ page }) => {

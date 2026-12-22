@@ -29,11 +29,11 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
-  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   // Credentials are passed explicitly (never read back from state) so a submit
   // always authenticates with what was typed, not with a stale render closure.
-  const credentials = useRef({ phone: "", password: "" });
+  const credentials = useRef({ identifier: "", password: "" });
 
   const [query] = useState(() =>
     typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams(),
@@ -54,7 +54,7 @@ export default function LoginPage() {
 
     if (!result || result.error) {
       setIsSubmitting(false);
-      setError("Invalid phone number or password.");
+      setError("Invalid phone number, username, or password.");
       return;
     }
 
@@ -70,22 +70,22 @@ export default function LoginPage() {
     setProfiles(null);
 
     const formData = new FormData(event.currentTarget);
-    const formPhone = String(formData.get("phone") ?? "");
+    const formIdentifier = String(formData.get("identifier") ?? "").trim();
     const formPassword = String(formData.get("password") ?? "");
 
-    setPhone(formPhone);
+    setIdentifier(formIdentifier);
     setPassword(formPassword);
-    credentials.current = { phone: formPhone, password: formPassword };
+    credentials.current = { identifier: formIdentifier, password: formPassword };
 
     const res = await fetch("/api/auth/signin-check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: formPhone, password: formPassword }),
+      body: JSON.stringify({ identifier: formIdentifier, password: formPassword }),
     });
 
     if (!res.ok) {
       setIsSubmitting(false);
-      setError(await responseError(res, "Invalid phone number or password."));
+      setError(await responseError(res, "Invalid phone number, username, or password."));
       return;
     }
 
@@ -93,12 +93,12 @@ export default function LoginPage() {
 
     if (matches.length === 0) {
       setIsSubmitting(false);
-      setError("Invalid phone number or password.");
+      setError("Invalid phone number, username, or password.");
       return;
     }
 
     if (matches.length === 1) {
-      await finishSignIn(formPhone, formPassword);
+      await finishSignIn(formIdentifier, formPassword);
       return;
     }
 
@@ -116,25 +116,22 @@ export default function LoginPage() {
           Enter the circle
         </h1>
         <p className="mt-sm text-body-sm text-ink-muted">
-          Sign in with your phone number to manage events, enter battles, or judge the floor.
+          Sign in with your username or phone number to manage events, enter battles, or judge the floor.
         </p>
 
         {!profiles ? (
           <form className="mt-xl flex w-full flex-col gap-6" onSubmit={handleSubmit}>
             <label className="block w-full text-body-sm font-bold uppercase">
-              Phone number
+              Phone number or username
               <input
                 required
-                autoComplete="tel"
+                autoComplete="username"
                 className="mt-sm block w-full border border-line bg-paper px-md py-md text-body-md outline-none focus:border-accent"
-                inputMode="numeric"
-                name="phone"
-                pattern="[0-9]{10}"
-                maxLength={10}
-                placeholder="10-digit mobile number"
-                type="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                name="identifier"
+                placeholder="Username or 10-digit mobile number"
+                type="text"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
               />
             </label>
             <label className="block w-full text-body-sm font-bold uppercase">
@@ -179,7 +176,7 @@ export default function LoginPage() {
           <div className="mt-xl">
             <p className="font-display text-title-md uppercase">Choose your profile</p>
             <p className="mt-sm text-body-sm text-ink-muted">
-              This phone number has more than one profile. Pick which one to sign into.
+              This identifier has more than one profile. Pick which one to sign into.
             </p>
 
             <div className="mt-lg space-y-sm">
@@ -189,7 +186,7 @@ export default function LoginPage() {
                   className="flex w-full items-center justify-between border border-line bg-paper px-lg py-md text-left hover:border-accent disabled:opacity-60"
                   disabled={isSubmitting}
                   onClick={() =>
-                    void finishSignIn(credentials.current.phone, credentials.current.password, profile.id)
+                    void finishSignIn(credentials.current.identifier, credentials.current.password, profile.id)
                   }
                   type="button"
                 >
@@ -211,7 +208,7 @@ export default function LoginPage() {
               onClick={() => setProfiles(null)}
               type="button"
             >
-              &larr; Use a different phone number
+              &larr; Use a different phone number or username
             </button>
           </div>
         )}

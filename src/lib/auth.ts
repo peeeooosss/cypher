@@ -2,11 +2,10 @@ import { compare } from "bcryptjs";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { normalizePhone } from "@/lib/phone";
+import { findAuthCandidates } from "@/lib/login-identifier";
 
 const credentialsSchema = z.object({
-  identifier: z.string().trim().min(10),
+  identifier: z.string().trim().min(3),
   password: z.string().min(8),
   profileId: z.string().optional(),
 });
@@ -20,9 +19,9 @@ export const authOptions: NextAuthOptions = {
   },
   providers: [
     CredentialsProvider({
-      name: "Phone number and password",
+      name: "Phone number or username and password",
       credentials: {
-        identifier: { label: "Phone number", type: "text" },
+        identifier: { label: "Phone number or username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
@@ -34,22 +33,7 @@ export const authOptions: NextAuthOptions = {
 
         const { identifier, password, profileId } = parsed.data;
 
-        const phone = normalizePhone(identifier);
-        let candidates = phone
-          ? await prisma.user.findMany({
-              where: { phone },
-              select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true, passwordHash: true },
-            })
-          : [];
-
-        // Legacy fallback: pre-phone accounts that still sign in with email.
-        if (candidates.length === 0 && identifier.includes("@")) {
-          const emailUser = await prisma.user.findUnique({
-            where: { email: identifier.toLowerCase() },
-            select: { id: true, email: true, phone: true, name: true, role: true, avatarUrl: true, passwordHash: true },
-          });
-          if (emailUser) candidates = [emailUser];
-        }
+        const candidates = await findAuthCandidates(identifier);
 
         if (candidates.length === 0) {
           return null;
