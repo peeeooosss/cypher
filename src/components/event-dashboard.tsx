@@ -11,6 +11,7 @@ import { formatInr, isEventFlatFeePaid } from "@/lib/money";
 import { BATTLE_FORMATS, CATEGORY_FORMAT_LABELS, COMPETITION_FORMATS, EVENT_TYPE_LABELS, EVENT_TYPE_LIST, defaultRosterSize, formatLabel, isCompetitionType, isWorkshopType } from "@/lib/event-types";
 import { INDIAN_STATES } from "@/lib/states";
 import { responseError } from "@/lib/client-error";
+import { displayPhone } from "@/lib/phone";
 import { downloadRosterXlsx } from "@/lib/registration-export";
 import type { RegistrationRosterRow } from "@/lib/registration-roster";
 import { AdvancementStudio } from "@/components/advancement-studio";
@@ -3143,6 +3144,19 @@ function RegistrationRow({
   const [showMessage, setShowMessage] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [customMessage, setCustomMessage] = useState("");
+  const [showEdit, setShowEdit] = useState(false);
+  const [editFields, setEditFields] = useState({
+    name: registration.user.name ?? "",
+    phone: displayPhone(registration.user.phone) ?? "",
+    whatsappNumber: registration.user.whatsappNumber ?? "",
+    teamName: registration.teamName ?? "",
+    choreographerName: registration.choreographerName ?? "",
+    age: registration.age?.toString() ?? "",
+    auditionCity: registration.auditionCity ?? "",
+    address: registration.address ?? "",
+    style: registration.style ?? "",
+    experience: registration.experience ?? "",
+  });
 
   const captainPhone = registration.user.whatsappNumber ?? registration.members?.find((m) => m.role === "CAPTAIN")?.user.whatsappNumber ?? null;
   const contactPhone = registration.user.phone ?? registration.user.whatsappNumber ?? captainPhone;
@@ -3164,6 +3178,7 @@ function RegistrationRow({
   async function patchRegistration(body: Record<string, unknown>) {
     setUpdating(true);
     setError("");
+    let ok = false;
     try {
       const res = await fetch(`/api/registrations/${registration.id}`, {
         method: "PATCH",
@@ -3173,6 +3188,8 @@ function RegistrationRow({
       if (!res.ok) {
         const errBody = await res.json().catch(() => null);
         setError(errBody?.error ?? "Action failed. Please try again.");
+      } else {
+        ok = true;
       }
     } catch {
       setError("Network error. Please try again.");
@@ -3180,6 +3197,7 @@ function RegistrationRow({
       setUpdating(false);
       onUpdate();
     }
+    return ok;
   }
 
   async function handlePaid() {
@@ -3198,6 +3216,59 @@ function RegistrationRow({
     const nextAddress = address.trim() || null;
     if (nextAddress === (registration.address ?? null)) return;
     await patchRegistration({ address: nextAddress });
+  }
+
+  function toggleEdit() {
+    if (!showEdit) {
+      setEditFields({
+        name: registration.user.name ?? "",
+        phone: displayPhone(registration.user.phone) ?? "",
+        whatsappNumber: registration.user.whatsappNumber ?? "",
+        teamName: registration.teamName ?? "",
+        choreographerName: registration.choreographerName ?? "",
+        age: registration.age?.toString() ?? "",
+        auditionCity: registration.auditionCity ?? "",
+        address: registration.address ?? "",
+        style: registration.style ?? "",
+        experience: registration.experience ?? "",
+      });
+    }
+    setError("");
+    setShowEdit((v) => !v);
+  }
+
+  async function handleSaveDetails(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const name = editFields.name.trim();
+    if (!name) {
+      setError("Artist name is required.");
+      return;
+    }
+    const ageRaw = editFields.age.trim();
+    const age = ageRaw ? Number(ageRaw) : null;
+    if (ageRaw && (!Number.isInteger(age) || age === null || age < 1 || age > 120)) {
+      setError("Age must be a number between 1 and 120.");
+      return;
+    }
+    const nextAddress = editFields.address.trim();
+    const ok = await patchRegistration({
+      user: {
+        name,
+        phone: editFields.phone.trim() || null,
+        whatsappNumber: editFields.whatsappNumber.trim() || null,
+      },
+      teamName: editFields.teamName.trim() || null,
+      choreographerName: editFields.choreographerName.trim() || null,
+      age,
+      auditionCity: editFields.auditionCity.trim() || null,
+      address: nextAddress || null,
+      style: editFields.style.trim() || null,
+      experience: editFields.experience.trim() || null,
+    });
+    if (ok) {
+      setAddress(nextAddress);
+      setShowEdit(false);
+    }
   }
 
   async function handleDelete() {
@@ -3227,6 +3298,7 @@ function RegistrationRow({
   }
 
   return (
+    <>
     <tr className="border-b border-line hover:bg-paper-soft">
       {onSelectToggle && (
         <td className="px-md py-sm">
@@ -3380,13 +3452,20 @@ function RegistrationRow({
            </div>
            {error ? <span className="text-[0.65rem] uppercase text-accent">{error}</span> : null}
            <div className="flex flex-col gap-xs mt-xs">
-             <button
-               type="button"
-               className="border border-line px-sm py-xs text-[0.7rem] font-bold uppercase text-ink-muted hover:border-accent hover:text-accent"
-               onClick={() => setShowMessage((v) => !v)}
-             >
-               {showMessage ? "Hide message" : "Message artist"}
-             </button>
+              <button
+                type="button"
+                className="border border-line px-sm py-xs text-[0.7rem] font-bold uppercase text-ink-muted hover:border-accent hover:text-accent"
+                onClick={toggleEdit}
+              >
+                {showEdit ? "Hide details" : "Edit details"}
+              </button>
+              <button
+                type="button"
+                className="border border-line px-sm py-xs text-[0.7rem] font-bold uppercase text-ink-muted hover:border-accent hover:text-accent"
+                onClick={() => setShowMessage((v) => !v)}
+              >
+                {showMessage ? "Hide message" : "Message artist"}
+              </button>
              {showMessage && (
                <div className="flex flex-col gap-xs px-xs">
                  <select
@@ -3416,9 +3495,79 @@ function RegistrationRow({
                </div>
              )}
            </div>
-         </div>
-       </td>
-     </tr>
+          </div>
+        </td>
+      </tr>
+      {showEdit ? (
+        <tr className="border-b border-line bg-paper-soft">
+          <td colSpan={onSelectToggle ? 16 : 15} className="px-md py-md">
+            <form onSubmit={(e) => void handleSaveDetails(e)} className="space-y-sm">
+              <p className="font-mono text-[0.7rem] uppercase tracking-[0.15em] text-accent">Edit registered artist details</p>
+              <div className="grid gap-sm sm:grid-cols-2 lg:grid-cols-5">
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Artist name
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.name} onChange={(e) => setEditFields((f) => ({ ...f, name: e.target.value }))} maxLength={120} required />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Phone number
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.phone} onChange={(e) => setEditFields((f) => ({ ...f, phone: e.target.value }))} placeholder="10-digit mobile number" inputMode="tel" maxLength={16} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  WhatsApp number
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.whatsappNumber} onChange={(e) => setEditFields((f) => ({ ...f, whatsappNumber: e.target.value }))} placeholder="Optional" maxLength={20} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Team / crew name
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.teamName} onChange={(e) => setEditFields((f) => ({ ...f, teamName: e.target.value }))} maxLength={120} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Choreographer name
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.choreographerName} onChange={(e) => setEditFields((f) => ({ ...f, choreographerName: e.target.value }))} maxLength={120} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Age
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" type="number" min={1} max={120} value={editFields.age} onChange={(e) => setEditFields((f) => ({ ...f, age: e.target.value }))} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  City
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.auditionCity} onChange={(e) => setEditFields((f) => ({ ...f, auditionCity: e.target.value }))} maxLength={120} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Address
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.address} onChange={(e) => setEditFields((f) => ({ ...f, address: e.target.value }))} maxLength={240} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Style
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.style} onChange={(e) => setEditFields((f) => ({ ...f, style: e.target.value }))} maxLength={80} />
+                </label>
+                <label className="flex flex-col gap-xs text-[0.7rem] uppercase text-ink-muted">
+                  Experience
+                  <input className="border border-line bg-paper px-sm py-xs text-body-sm text-ink" value={editFields.experience} onChange={(e) => setEditFields((f) => ({ ...f, experience: e.target.value }))} maxLength={50} />
+                </label>
+              </div>
+              <div className="flex items-center gap-sm">
+                <button
+                  type="submit"
+                  disabled={updating}
+                  className="border border-accent bg-accent px-md py-xs text-[0.7rem] font-bold uppercase text-paper hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {updating ? "Saving…" : "Save details"}
+                </button>
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => setShowEdit(false)}
+                  className="border border-line px-md py-xs text-[0.7rem] font-bold uppercase text-ink-muted hover:border-accent hover:text-accent"
+                >
+                  Cancel
+                </button>
+                {error ? <span className="text-[0.65rem] uppercase text-accent">{error}</span> : null}
+              </div>
+            </form>
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 

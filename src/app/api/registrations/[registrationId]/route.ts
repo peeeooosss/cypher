@@ -3,6 +3,7 @@ import { z } from "zod";
 import { RegistrationMemberStatus, RegistrationStatus } from "@/generated/prisma/enums";
 import { badRequest, conflict, forbidden, isUniqueConstraintError, notFound, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
+import { normalizePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
 const updateRegistrationSchema = z.object({
@@ -11,12 +12,21 @@ const updateRegistrationSchema = z.object({
   paidClaimed: z.literal(true).optional(),
   address: z.string().trim().max(240).nullable().optional(),
   seed: z.number().int().min(0).optional(),
-  style: z.string().trim().max(80).optional(),
-  crew: z.string().trim().max(120).optional(),
-  city: z.string().trim().max(120).optional(),
-  country: z.string().trim().max(2).optional(),
-  experience: z.string().trim().max(50).optional(),
-  referral: z.string().trim().max(200).optional(),
+  teamName: z.string().trim().max(120).nullable().optional(),
+  choreographerName: z.string().trim().max(120).nullable().optional(),
+  age: z.number().int().min(1).max(120).nullable().optional(),
+  auditionCity: z.string().trim().max(120).nullable().optional(),
+  style: z.string().trim().max(80).nullable().optional(),
+  crew: z.string().trim().max(120).nullable().optional(),
+  city: z.string().trim().max(120).nullable().optional(),
+  country: z.string().trim().max(120).nullable().optional(),
+  experience: z.string().trim().max(50).nullable().optional(),
+  referral: z.string().trim().max(200).nullable().optional(),
+  user: z.object({
+    name: z.string().trim().min(1).max(120).optional(),
+    phone: z.string().nullable().optional(),
+    whatsappNumber: z.string().trim().max(20).nullable().optional(),
+  }).optional(),
 });
 
 type RegistrationRouteContext = { params: Promise<{ registrationId: string }> };
@@ -113,10 +123,48 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
     }
 
     const updateData: Record<string, unknown> = {};
+    const userUpdate: Record<string, unknown> = {};
     if (parsed.data.status) updateData.status = parsed.data.status;
     if (isEventOrganizer) {
       if (parsed.data.seed !== undefined) updateData.seed = parsed.data.seed;
       if (parsed.data.address !== undefined) updateData.address = parsed.data.address ?? null;
+      for (const field of ["teamName", "choreographerName", "auditionCity"] as const) {
+        if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field] ?? null;
+      }
+      if (parsed.data.age !== undefined) updateData.age = parsed.data.age ?? null;
+      if (parsed.data.user) {
+        const target = await prisma.user.findUnique({
+          where: { id: registration.userId },
+          select: { role: true, phone: true, whatsappNumber: true },
+        });
+        if (!target) return notFound("Artist");
+        if (parsed.data.user.name !== undefined) userUpdate.name = parsed.data.user.name;
+        if (parsed.data.user.phone !== undefined) {
+          const rawPhone = parsed.data.user.phone?.trim() ?? "";
+          const normalized = rawPhone ? normalizePhone(rawPhone) : null;
+          if (rawPhone && !normalized) {
+            return badRequest("Enter a valid 10-digit mobile number.");
+          }
+          if (normalized) {
+            const sameRole = await prisma.user.count({
+              where: { phone: normalized, role: target.role, NOT: { id: registration.userId } },
+            });
+            if (sameRole > 0) {
+              return conflict("That phone number is already used by another Artist");
+            }
+          }
+          const whatsappMatchesPhone = Boolean(target.whatsappNumber && target.whatsappNumber === target.phone);
+          userUpdate.phone = normalized;
+          if (normalized && (!target.whatsappNumber || whatsappMatchesPhone)) {
+            userUpdate.whatsappNumber = normalized;
+          } else if (!normalized && whatsappMatchesPhone) {
+            userUpdate.whatsappNumber = null;
+          }
+        }
+        if (parsed.data.user.whatsappNumber !== undefined) {
+          userUpdate.whatsappNumber = parsed.data.user.whatsappNumber || null;
+        }
+      }
       if (parsed.data.paid !== undefined) {
         if (parsed.data.paid && registration.members.length > 0 && registration.members.some((member) => member.status !== RegistrationMemberStatus.ACCEPTED)) {
           return badRequest("Every invited team member must accept before payment can be confirmed");
@@ -128,7 +176,7 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
       }
     }
     for (const field of ["style", "crew", "city", "country", "experience", "referral"] as const) {
-      if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field];
+      if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field] ?? null;
     }
     if (isOwner && parsed.data.paidClaimed !== undefined) {
       if (registration.members.length > 0 && registration.members.some((member) => member.status !== RegistrationMemberStatus.ACCEPTED)) {
@@ -137,10 +185,18 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
       updateData.paidClaimedAt = new Date();
     }
 
-    const updated = await prisma.registration.update({
-      where: { id: registrationId },
-      data: updateData,
-      include: { category: { include: { event: { select: { id: true, title: true } } } } },
+    const updated = await prisma.$transaction(async (transaction) => {
+      if (Object.keys(userUpdate).length > 0) {
+        await transaction.user.update({
+          where: { id: registration.userId },
+          data: userUpdate,
+        });
+      }
+      return transaction.registration.update({
+        where: { id: registrationId },
+        data: updateData,
+        include: { category: { include: { event: { select: { id: true, title: true } } } } },
+      });
     });
 
     return NextResponse.json(updated);

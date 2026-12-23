@@ -145,7 +145,7 @@ export default async function RegisterPage({ params }: RegisterPageContext) {
   }
 
   const needsName = !profileUser?.name;
-  const needsPhone = !profileUser?.phone;
+  const needsPhone = !isCustomAuditionEvent(event.slug) && !profileUser?.phone;
 
   const formProps = {
     eventId: event.id,

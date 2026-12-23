@@ -84,9 +84,6 @@ export async function POST(request: Request) {
 
     if (!profile) return unauthorized();
     if (profile.isSuspended) return forbidden();
-    if (!profile.name || !profile.phone) {
-      return badRequest("Add your artist name and phone number before registering");
-    }
     if (categories.length !== categoryIds.length) return notFound("Category");
     if (new Set(categories.map((category) => category.event.id)).size !== 1) {
       return badRequest("Team entries must be created within one event");
@@ -98,6 +95,12 @@ export async function POST(request: Request) {
     // Born to Dance is captain-only: one artist registers the whole crew, so the
     // member search/invite roster is replaced by a crew name + choreographer name.
     const isCustomAudition = isCustomAuditionEvent(categories[0].event.slug);
+    if (!profile.name) {
+      return badRequest("Add your artist name before registering");
+    }
+    if (!isCustomAudition && !profile.phone) {
+      return badRequest("Add your artist name and phone number before registering");
+    }
     const memberIds = isCustomAudition ? [user.id] : [user.id, ...requestedMemberIds];
 
     const members = isCustomAudition

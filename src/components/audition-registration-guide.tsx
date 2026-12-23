@@ -20,7 +20,7 @@ export function AuditionRegistrationGuide({
       <div className="border-b border-line px-lg py-md">
         <p className="font-display text-title-md uppercase">Audition registration guide</p>
         <p className="mt-xs text-body-sm text-ink-muted">
-          Watch this short video before you start. You will register in one form: select city, category, add choreographer, and upload your music file.
+          Watch this short video before you start. You will register in one form: select categories, add your choreographer name, and enter your crew name for team formats.
         </p>
       </div>
       <div className="gap-md p-lg">
@@ -55,16 +55,15 @@ export function AuditionRegistrationGuide({
                 </Link>{" "}
                 if you already have one).
               </li>
-              <li>Add your name, 10-digit phone number, city, crew & dance style on your Artist profile.</li>
-              <li>Return to this page to register once your profile is complete.</li>
+              <li>Add your artist name on your Artist profile. A phone number is optional — you can add it later.</li>
+              <li>Return to this page to register once your artist name is set.</li>
             </ul>
           </li>
           <li>
             <p className="font-bold uppercase">2. Fill the qualifier form</p>
             <ul className="mt-xs list-disc space-y-xs pl-5 text-ink-muted">
-              <li>Enter your <span className="text-ink">Age</span>, select your <span className="text-ink">City</span>, and pick your <span className="text-ink">Category</span>.</li>
-              <li>Add <span className="text-ink">Choreographer name</span>. For DUO/TRIO/GROUP, captain also adds <span className="text-ink">Crew name</span> and registers the whole crew.</li>
-              <li>Upload your <span className="text-ink">Music file</span> (MP3/WAV/M4A/AAC, max 20MB).</li>
+              <li>Pick your <span className="text-ink">Category</span> and add your <span className="text-ink">Choreographer name</span>.</li>
+              <li>For DUO/TRIO/GROUP, captain also adds <span className="text-ink">Crew name</span> and registers the whole crew.</li>
             </ul>
           </li>
           <li>
