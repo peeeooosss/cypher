@@ -252,26 +252,47 @@ export async function getAdminOrganizer(userId: string) {
   return { ...organizer, events, gigs };
 }
 
-export async function getAdminArtists() {
+export async function getAdminArtists(q?: string) {
+  const query = q?.trim();
+  const term = query?.replace(/^@+/, "");
+  const digits = query?.replace(/\D/g, "");
+  const phoneTerm = digits && digits.length >= 3 ? digits : null;
+  const where = query
+    ? {
+        role: "ARTIST" as const,
+        OR: [
+          { name: { contains: query, mode: "insensitive" as const } },
+          ...(term ? [{ username: { contains: term, mode: "insensitive" as const } }] : []),
+          { email: { contains: query, mode: "insensitive" as const } },
+          { phone: { contains: query } },
+          ...(phoneTerm && phoneTerm !== query ? [{ phone: { contains: phoneTerm } }] : []),
+          { whatsappNumber: { contains: query } },
+          { city: { contains: query, mode: "insensitive" as const } },
+          { style: { contains: query, mode: "insensitive" as const } },
+          { crew: { contains: query, mode: "insensitive" as const } },
+        ],
+      }
+    : { role: "ARTIST" as const };
+
   return prisma.user.findMany({
-    where: { role: "ARTIST" },
+    where,
     select: {
       id: true,
       name: true,
       email: true,
       phone: true,
+      username: true,
       avatarUrl: true,
       isProfilePublic: true,
       style: true,
       crew: true,
       city: true,
-      experience: true,
+      country: true,
       isSuspended: true,
       gigWorkEnabledAt: true,
       gigWorkExpiresAt: true,
       createdAt: true,
-      skills: true,
-      _count: { select: { registrations: true, teamMemberships: true, achievements: true, gigApplications: true } },
+      _count: { select: { registrations: true, teamMemberships: true } },
     },
     orderBy: { createdAt: "desc" },
   });
