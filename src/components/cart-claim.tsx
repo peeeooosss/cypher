@@ -13,10 +13,6 @@ export type CartRegistration = {
   format: string | null;
   teamName: string | null;
   choreographerName?: string | null;
-  age?: number | null;
-  auditionCity?: string | null;
-  musicFileName?: string | null;
-  musicFileUrl?: string | null;
   members: Array<{ name: string | null; username: string | null; status: string }>;
   allMembersAccepted: boolean;
   entryFee: number | null;
@@ -72,14 +68,10 @@ export function CartCategoryList({ registrations, eventTitle, total, organizerWh
             ? buildStructuredVerifyMessage({
                 studio: organizerStudioName ?? organizerName ?? "Organizer",
                 sender: sender ?? "a participant",
-                age: registration.age,
-                city: registration.auditionCity,
                 team: registration.teamName,
                 choreographer: registration.choreographerName,
                 categories: registration.name,
                 payment: formatFee(registration.entryFee, registration.entryCurrency),
-                musicFileName: registration.musicFileName,
-                musicFileUrl: registration.musicFileUrl,
               })
             : `Hi ${organizerName ?? "Organizer"}, I'm ${sender ?? "a participant"}. I've paid for ${eventTitle ?? "my event registration"}. Total: ${formatInr(total ?? 0)}. Attaching the payment screenshot for verification.`,
         );
@@ -88,14 +80,7 @@ export function CartCategoryList({ registrations, eventTitle, total, organizerWh
             <div>
               <p className="font-display text-title-md uppercase">{registration.teamName ?? registration.name}</p>
               <p className="mt-xs text-[0.65rem] uppercase text-ink-muted">{registration.format ?? "SOLO"} · {registration.members.length} member{registration.members.length === 1 ? "" : "s"}</p>
-              {registration.age != null ? <p className="mt-xs text-[0.7rem] text-ink-muted">Age: {registration.age}</p> : null}
-              {registration.auditionCity ? <p className="mt-xs text-[0.7rem] text-ink-muted">City: {registration.auditionCity}</p> : null}
               {registration.choreographerName ? <p className="mt-xs text-[0.7rem] text-ink-muted">Choreographer: {registration.choreographerName}</p> : null}
-              {registration.musicFileName ? (
-                <p className="mt-xs text-[0.7rem] text-ink-muted">
-                  Music: {registration.musicFileUrl ? <a href={registration.musicFileUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline">{registration.musicFileName}</a> : registration.musicFileName}
-                </p>
-              ) : null}
               {registration.members.length > 1 ? <p className="mt-xs text-[0.7rem] text-ink-muted">{registration.members.map((member) => member.name ?? member.username ?? "Unnamed").join(" · ")}</p> : null}
               <p className={`mt-xs font-mono text-[0.65rem] uppercase ${registration.paid || isClaimed ? "text-accent" : "text-ink-muted"}`}>
                 {registration.paid ? "Confirmed" : "Wait for verification"}

@@ -206,14 +206,6 @@ export default async function CartPage({ searchParams }: { searchParams: CartSea
     const organizer = event.organizer;
     const teamName = params.team?.trim();
     const choreographerName = params.choreo?.trim();
-    const address = params.addr?.trim();
-    const age = params.age ? Number(params.age) : undefined;
-    const auditionCity = params.city?.trim();
-    const musicFileUrl = params.musicUrl?.trim();
-    const musicFileKey = params.musicKey?.trim();
-    const musicFileName = params.musicName?.trim();
-    const musicFileSize = params.musicSize ? Number(params.musicSize) : undefined;
-    const musicMimeType = params.musicType?.trim();
     const messageExtra = [teamName ? `Team: ${teamName}.` : null].filter(Boolean).join(" ");
 
     const senderName = displayName(captain?.name, captain?.username) ?? "a participant";
@@ -221,14 +213,10 @@ export default async function CartPage({ searchParams }: { searchParams: CartSea
       ? buildStructuredVerifyMessage({
           studio: organizer.studioName ?? organizer.name ?? "Organizer",
           sender: senderName,
-          age: Number.isFinite(age) ? age : null,
-          city: auditionCity || null,
           team: teamName || null,
           choreographer: choreographerName || null,
           categories: event.categories.map((c) => c.name).join(", "),
           payment: formatFee(total, "INR"),
-          musicFileName: musicFileName || null,
-          musicFileUrl: musicFileUrl || null,
         })
       : null;
     const verifyHref = whatsappLink(
@@ -253,10 +241,7 @@ export default async function CartPage({ searchParams }: { searchParams: CartSea
               <div className="border-b border-line bg-paper-soft px-lg py-md">
                 <p className="font-display text-title-md uppercase">{event.title}</p>
                 {teamName ? <p className="mt-xs font-mono text-[0.7rem] uppercase tracking-[0.1em] text-accent">{teamName}</p> : null}
-                {Number.isFinite(age) ? <p className="mt-xs font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-muted">Age: {age}</p> : null}
-                {auditionCity ? <p className="mt-xs font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-muted">City: {auditionCity}</p> : null}
                 {choreographerName ? <p className="mt-xs font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-muted">Choreographer: {choreographerName}</p> : null}
-                {musicFileName ? <p className="mt-xs font-mono text-[0.7rem] uppercase tracking-[0.1em] text-ink-muted">Music: {musicFileName}</p> : null}
               </div>
               <ul className="divide-y divide-line">
                 {event.categories.map((category) => (
@@ -333,14 +318,6 @@ export default async function CartPage({ searchParams }: { searchParams: CartSea
                   categoryIds={event.categories.map((category) => category.id)}
                   teamName={teamName ?? undefined}
                   choreographerName={choreographerName ?? undefined}
-                  address={address || undefined}
-                  age={Number.isFinite(age) ? age : undefined}
-                  auditionCity={auditionCity || undefined}
-                  musicFileUrl={musicFileUrl || undefined}
-                  musicFileKey={musicFileKey || undefined}
-                  musicFileName={musicFileName || undefined}
-                  musicFileSize={Number.isFinite(musicFileSize) ? musicFileSize : undefined}
-                  musicMimeType={musicMimeType || undefined}
                   memberIds={memberUsers.map((member) => member.id)}
                   total={total}
                   verifyHref={verifyHref}
@@ -414,14 +391,10 @@ export default async function CartPage({ searchParams }: { searchParams: CartSea
     ? buildStructuredVerifyMessage({
         studio: organizer.studioName ?? organizer.name ?? "Organizer",
         sender: sender ?? "a participant",
-        age: registrations.map((r) => r.age).find((v) => v != null) ?? null,
-        city: registrations.map((r) => r.auditionCity).find(Boolean) ?? null,
         team: registrations.map((r) => r.teamName).find(Boolean) ?? null,
         choreographer: registrations.map((r) => r.choreographerName).find(Boolean) ?? null,
         categories: [...new Set(registrations.map((r) => r.category.name))].join(", "),
         payment: formatFee(total, "INR"),
-        musicFileName: registrations.map((r) => r.musicFileName).find(Boolean) ?? null,
-        musicFileUrl: registrations.map((r) => r.musicFileUrl).find(Boolean) ?? null,
       })
     : null;
 

@@ -5,8 +5,7 @@ import { badRequest, conflict, forbidden, isUniqueConstraintError, notFound, ser
 import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { defaultRosterSize, isTeamFormat } from "@/lib/event-types";
-import { CUSTOM_AUDITION_CITIES, isCustomAuditionEvent } from "@/lib/audition-events";
-import { isUploadThingUrl } from "@/lib/uploadthing-url";
+import { isCustomAuditionEvent } from "@/lib/audition-events";
 
 const registrationSchema = z.object({
   categoryId: z.string().cuid().optional(),
@@ -136,21 +135,6 @@ export async function POST(request: Request) {
     if (isCustomAudition && !parsed.data.choreographerName) {
       return badRequest("Choreographer name is required");
     }
-    if (isCustomAudition) {
-      if (parsed.data.age == null) return badRequest("Age is required");
-      if (!parsed.data.auditionCity || !(CUSTOM_AUDITION_CITIES as readonly string[]).includes(parsed.data.auditionCity)) {
-        return badRequest("Select a valid city");
-      }
-      if (!parsed.data.musicFileUrl || !parsed.data.musicFileKey || !parsed.data.musicFileName) {
-        return badRequest("Music file is required");
-      }
-      if (!isUploadThingUrl(parsed.data.musicFileUrl)) {
-        return badRequest("Music file must be uploaded through UploadThing");
-      }
-      if (parsed.data.musicMimeType && !parsed.data.musicMimeType.startsWith("audio/")) {
-        return badRequest("Music file must be an audio file");
-      }
-    }
 
     const activeStatuses = { notIn: [RegistrationStatus.WITHDRAWN] };
     const registrations = await prisma.$transaction(async (transaction) => {
@@ -186,14 +170,14 @@ export async function POST(request: Request) {
             format: firstFormat,
             teamName: parsed.data.teamName ?? null,
             choreographerName: parsed.data.choreographerName ?? null,
-            address: parsed.data.address ?? null,
-            age: isCustomAudition ? parsed.data.age ?? null : null,
-            auditionCity: isCustomAudition ? parsed.data.auditionCity ?? null : null,
-            musicFileUrl: isCustomAudition ? parsed.data.musicFileUrl ?? null : null,
-            musicFileKey: isCustomAudition ? parsed.data.musicFileKey ?? null : null,
-            musicFileName: isCustomAudition ? parsed.data.musicFileName ?? null : null,
-            musicFileSize: isCustomAudition ? parsed.data.musicFileSize ?? null : null,
-            musicMimeType: isCustomAudition ? parsed.data.musicMimeType ?? null : null,
+            address: isCustomAudition ? null : (parsed.data.address ?? null),
+            age: isCustomAudition ? null : (parsed.data.age ?? null),
+            auditionCity: isCustomAudition ? null : (parsed.data.auditionCity ?? null),
+            musicFileUrl: isCustomAudition ? null : (parsed.data.musicFileUrl ?? null),
+            musicFileKey: isCustomAudition ? null : (parsed.data.musicFileKey ?? null),
+            musicFileName: isCustomAudition ? null : (parsed.data.musicFileName ?? null),
+            musicFileSize: isCustomAudition ? null : (parsed.data.musicFileSize ?? null),
+            musicMimeType: isCustomAudition ? null : (parsed.data.musicMimeType ?? null),
             entryFee: category.entryFee,
             entryCurrency: category.entryCurrency,
             style: profile?.style ?? null,

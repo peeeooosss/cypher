@@ -9,14 +9,6 @@ export function CartSubmit({
   categoryIds,
   teamName,
   choreographerName,
-  address,
-  age,
-  auditionCity,
-  musicFileUrl,
-  musicFileKey,
-  musicFileName,
-  musicFileSize,
-  musicMimeType,
   memberIds,
   total,
   verifyHref,
@@ -25,14 +17,6 @@ export function CartSubmit({
   categoryIds: string[];
   teamName?: string;
   choreographerName?: string;
-  address?: string;
-  age?: number;
-  auditionCity?: string;
-  musicFileUrl?: string;
-  musicFileKey?: string;
-  musicFileName?: string;
-  musicFileSize?: number;
-  musicMimeType?: string;
   memberIds: string[];
   total: number;
   verifyHref: string;
@@ -54,14 +38,6 @@ export function CartSubmit({
           categoryIds,
           teamName: teamName?.trim() || undefined,
           choreographerName: choreographerName?.trim() || undefined,
-          address: address?.trim() || undefined,
-          age,
-          auditionCity: auditionCity?.trim() || undefined,
-          musicFileUrl,
-          musicFileKey,
-          musicFileName,
-          musicFileSize,
-          musicMimeType,
           memberIds,
           claim: true,
         }),
