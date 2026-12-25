@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
-import { getSession, signIn } from "next-auth/react";
+import { signIn } from "next-auth/react";
 
 const ROLE_HOME: Record<string, string> = {
   ADMIN: "/admin",
@@ -39,6 +39,27 @@ export default function LoginPage() {
   );
   const [signedUp] = useState(() => query.get("signup") === "success");
 
+  async function redirectAfterSignIn() {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch("/api/auth/role", { cache: "no-store" });
+        if (res.ok) {
+          const { role }: { role: string | null } = await res.json();
+          if (role) {
+            window.location.assign(ROLE_HOME[role] ?? "/");
+            return;
+          }
+        }
+      } catch {
+        if (attempt === 1) break;
+      }
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+    }
+    window.location.assign("/");
+  }
+
   async function finishSignIn(identifier: string, secret: string, profileId?: string) {
     setIsSubmitting(true);
     setError("");
@@ -57,9 +78,7 @@ export default function LoginPage() {
       return;
     }
 
-    const session = await getSession();
-    const role = session?.user?.role;
-    window.location.assign(role ? (ROLE_HOME[role] ?? "/") : "/");
+    await redirectAfterSignIn();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -84,9 +103,7 @@ export default function LoginPage() {
     });
 
     if (result && !result.error) {
-      const session = await getSession();
-      const role = session?.user?.role;
-      window.location.assign(role ? (ROLE_HOME[role] ?? "/") : "/");
+      await redirectAfterSignIn();
       return;
     }
 

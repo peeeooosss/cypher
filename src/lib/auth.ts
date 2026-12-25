@@ -5,8 +5,8 @@ import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 import { findAuthCandidates } from "@/lib/login-identifier";
-import { prisma } from "@/lib/prisma";
-import { withPgRetry } from "@/lib/db-retry";
+import { authPrisma } from "@/lib/prisma";
+import { isTransientPgError, withPgRetry } from "@/lib/db-retry";
 
 const credentialsSchema = z.object({
   identifier: z.string().trim().min(3),
@@ -91,18 +91,24 @@ export const authOptions: NextAuthOptions = {
 
       if (!token.id) return token;
 
-      const current = await withPgRetry(() =>
-        prisma.user.findUnique({
-          where: { id: token.id },
-          select: {
-            role: true,
-            avatarUrl: true,
-            phone: true,
-            isSuspended: true,
-            credentialsVersion: true,
-          },
-        }),
-      );
+      let current;
+      try {
+        current = await withPgRetry(() =>
+          authPrisma.user.findUnique({
+            where: { id: token.id },
+            select: {
+              role: true,
+              avatarUrl: true,
+              phone: true,
+              isSuspended: true,
+              credentialsVersion: true,
+            },
+          }),
+        );
+      } catch (error) {
+        if (isTransientPgError(error)) return token;
+        throw error;
+      }
 
       if (
         !current ||

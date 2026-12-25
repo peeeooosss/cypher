@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { type UserRole } from "@/generated/prisma/enums";
-import { prisma } from "@/lib/prisma";
+import { authPrisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
 import { withPgRetry } from "@/lib/db-retry";
 
@@ -44,7 +44,7 @@ export async function findAuthCandidates(identifier: string): Promise<AuthCandid
   if (conditions.length === 0) return [];
 
   return withPgRetry(() =>
-    prisma.user.findMany({
+    authPrisma.user.findMany({
       where: { OR: conditions },
       select: CANDIDATE_SELECT,
     }),

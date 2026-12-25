@@ -27,7 +27,7 @@ test.describe("CallOut core flow", () => {
     await signIn(page, "9810000010");
 
     // A single submit must authenticate and redirect straight to the role home.
-    await expect(page).not.toHaveURL(/\/login/);
+    await expect(page).toHaveURL(/\/artist/);
     await expect(page.getByText("Invalid phone number, username, or password.")).toHaveCount(0);
     await page.goto("/artist");
     await expect(page.getByRole("heading", { name: "Find your next battle." })).toBeVisible();
