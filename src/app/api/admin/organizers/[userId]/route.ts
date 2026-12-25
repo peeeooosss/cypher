@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
-import { forbidden, notFound, serverError, unauthorized, badRequest, conflict } from "@/lib/api";
+import { forbidden, notFound, serverError, unauthorized, badRequest } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { getAdminOrganizer } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { CREDENTIALS_VERSION_BUMP, phoneConflictResponse } from "@/lib/credential-updates";
 import { z } from "zod";
 
 type Context = { params: Promise<{ userId: string }> };
@@ -74,10 +75,11 @@ export async function PATCH(req: Request, { params }: Context) {
       return NextResponse.json({ error: "Cannot suspend your own admin account" }, { status: 400 });
     }
 
-    const data: { isSuspended?: boolean; phone?: string; whatsappNumber?: string; passwordHash?: string; plainPassword?: string } = {};
+    const data: { isSuspended?: boolean; phone?: string; whatsappNumber?: string; passwordHash?: string; plainPassword?: string; credentialsVersion?: { increment: number } } = {};
 
     if (body.isSuspended !== undefined) {
       data.isSuspended = body.isSuspended;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     if (body.phone !== undefined) {
@@ -85,19 +87,17 @@ export async function PATCH(req: Request, { params }: Context) {
       if (!normalizedPhone) {
         return badRequest("Enter a valid 10-digit mobile number.");
       }
-      const sameRole = await prisma.user.count({
-        where: { phone: normalizedPhone, role: "ORGANIZER", NOT: { id: userId } },
-      });
-      if (sameRole > 0) {
-        return conflict("That phone number is already used by another Organizer");
-      }
+      const conflictResponse = await phoneConflictResponse(normalizedPhone, userId);
+      if (conflictResponse) return conflictResponse;
       data.phone = normalizedPhone;
       data.whatsappNumber = normalizedPhone;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     if (body.password !== undefined) {
       data.passwordHash = await hash(body.password, 12);
       data.plainPassword = body.password;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     const updated = await prisma.user.update({

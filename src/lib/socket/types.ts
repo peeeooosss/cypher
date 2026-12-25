@@ -182,7 +182,7 @@ export interface ServerToClientEvents {
   leaderboard_visibility: (data: LeaderboardVisibilityData) => void;
   event_state: (matches: unknown[]) => void;
   match_updated: (data: { match: unknown; score: unknown }) => void;
-  dancer_updated: (data: { judgeSlotId: string; registrationId: string; roundFormatId: string; score: number; sections?: SectionScoresInput; feedback?: string | null }) => void;
+  dancer_updated: (data: { judgeSlotId: string; registrationId: string; roundFormatId: string; score: number; sections?: SectionScoresInput; criteria?: Record<string, number> | null; feedback?: string | null }) => void;
 }
 
 export interface ClientToServerEvents {

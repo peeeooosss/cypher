@@ -4,6 +4,7 @@ import { z } from "zod";
 import { badRequest, serverError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { CREDENTIALS_VERSION_BUMP } from "@/lib/credential-updates";
 
 const newPasswordSchema = z
   .string()
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
       data: {
         passwordHash: await hash(newPassword, 12),
         plainPassword: newPassword,
+        credentialsVersion: CREDENTIALS_VERSION_BUMP,
       },
     });
 

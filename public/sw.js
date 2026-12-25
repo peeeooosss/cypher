@@ -4,7 +4,7 @@
  * - Everything else (API, sockets, cross-origin): pass through untouched.
  */
 
-const CACHE = "cyphr-v1";
+const CACHE = "cyphr-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/icon-512.png"];
 

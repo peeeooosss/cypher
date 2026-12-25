@@ -5,6 +5,7 @@ import { UserRole } from "@/generated/prisma/enums";
 import { badRequest, conflict, isUniqueConstraintError, serverError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { phoneConflictResponse } from "@/lib/credential-updates";
 import { isReservedUsername } from "@/lib/profile-url";
 
 const signupSchema = z.object({
@@ -18,11 +19,6 @@ const signupSchema = z.object({
       .refine((value) => !isReservedUsername(value), "That username is reserved"),
     role: z.enum([UserRole.ORGANIZER, UserRole.ARTIST]),
   });
-
-const ROLE_LABEL: Record<string, string> = {
-  ORGANIZER: "Organizer",
-  ARTIST: "Artist",
-};
 
 export async function POST(request: Request) {
   const parsed = signupSchema.safeParse(await request.json().catch(() => null));
@@ -44,18 +40,8 @@ export async function POST(request: Request) {
 
   try {
     if (normalizedPhone) {
-      const existing = await prisma.user.findMany({
-        where: { phone: normalizedPhone },
-        select: { role: true },
-      });
-
-      if (existing.some((user) => user.role === role)) {
-        return conflict(`That phone number is already registered as an ${ROLE_LABEL[role]}`);
-      }
-
-      if (existing.length >= 2) {
-        return conflict("This phone number is already linked to two profiles");
-      }
+      const conflictResponse = await phoneConflictResponse(normalizedPhone);
+      if (conflictResponse) return conflictResponse;
     }
 
     const user = await prisma.user.create({

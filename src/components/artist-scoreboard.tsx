@@ -1,9 +1,12 @@
 "use client";
 
+import { BORN_TO_DANCE_CRITERIA, MAX_JUDGE_SCORE } from "@/lib/born-to-dance-scoring";
+
 export type RosterJudgeScore = {
   judgeName: string;
   score: number;
   feedback: string | null;
+  criteria?: Record<string, number> | null;
   musicality?: number | null;
   foundation?: number | null;
   presentation?: number | null;
@@ -65,6 +68,7 @@ export function ArtistScoreboard({
                 </p>
                 <div className="mt-sm space-y-xs">
                   {round.scores.map((s, i) => {
+                    const hasCriteria = s.criteria != null;
                     const hasSections =
                       s.musicality != null &&
                       s.foundation != null &&
@@ -74,9 +78,19 @@ export function ArtistScoreboard({
                       <div key={i} className="border-b border-line pb-xs last:border-b-0">
                         <div className="flex flex-wrap items-center justify-between gap-sm text-body-sm">
                           <span className="font-mono uppercase text-ink-muted">{s.judgeName}</span>
-                          <span className="font-bold text-accent">{s.score.toFixed(1)}/20</span>
+                          <span className="font-bold text-accent">
+                            {hasCriteria ? `${s.score}/${MAX_JUDGE_SCORE}` : `${s.score.toFixed(1)}/20`}
+                          </span>
                         </div>
-                        {hasSections ? (
+                        {hasCriteria ? (
+                          <div className="mt-xs flex flex-wrap gap-x-md gap-y-xs font-mono text-[0.65rem] uppercase text-ink-muted">
+                            {BORN_TO_DANCE_CRITERIA.map((criterion) => (
+                              <span key={criterion.key}>
+                                {criterion.label} {s.criteria?.[criterion.key] ?? 0}
+                              </span>
+                            ))}
+                          </div>
+                        ) : hasSections ? (
                           <div className="mt-xs flex flex-wrap gap-x-md gap-y-xs font-mono text-[0.65rem] uppercase text-ink-muted">
                             <span>Musicality {s.musicality!.toFixed(1)}</span>
                             <span>Foundation {s.foundation!.toFixed(1)}</span>

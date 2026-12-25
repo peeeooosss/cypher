@@ -215,6 +215,7 @@ model User {
   gigWorkPaymentVerifiedBy String?
   gigWorkPaidAt            DateTime?
   isSuspended              Boolean                  @default(false)
+  credentialsVersion       Int                      @default(0)
   minJudgingPricePerDay    Int?
   minWorkshopPricePerDay   Int?
   conversations            Conversation[]           @relation("ConversationOrganizer")
@@ -559,6 +560,7 @@ model DancerScore {
   registrationId   String
   roundFormatId    String
   score            Float
+  criteria         Json?
   musicality       Float?
   foundation       Float?
   presentation     Float?

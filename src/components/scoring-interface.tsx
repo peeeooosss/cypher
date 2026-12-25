@@ -4,7 +4,15 @@ import { useEffect, useState, useCallback } from "react";
 import { io } from "socket.io-client";
 import { responseError } from "@/lib/client-error";
 import { ScoringSectionGrid } from "@/components/scoring-section-grid";
+import { BornToDanceScoring, type BornToDanceSavedScore } from "@/components/born-to-dance-scoring";
 import { EMPTY_SECTIONS, sectionTotal, type SectionScores } from "@/lib/scoring-sections";
+import {
+  bornToDanceTotal,
+  criteriaFromRecord,
+  isBornToDanceComplete,
+  isBornToDanceEvent,
+  type BornToDanceCriteria,
+} from "@/lib/born-to-dance-scoring";
 
 type Competitor = { teamName?: string | null; user: { name: string | null }; members?: { user: { name: string | null; username: string | null } }[] } | null;
 
@@ -37,7 +45,7 @@ type RegistrationDisplay = {
   city: string | null;
   status: string;
   user: { name: string | null; email: string | null };
-  dancerScores: { roundFormatId: string; score: number; judgeSlotId: string; feedback?: string | null; musicality?: number | null; foundation?: number | null; presentation?: number | null; execution?: number | null }[];
+  dancerScores: { roundFormatId: string; score: number; criteria?: unknown; judgeSlotId: string; feedback?: string | null; musicality?: number | null; foundation?: number | null; presentation?: number | null; execution?: number | null }[];
 };
 
 type RoundDisplay = {
@@ -53,7 +61,7 @@ type SlotData = {
     id: string;
     name: string;
     currentPhaseOrder: number | null;
-    event: { id: string; title: string };
+    event: { id: string; title: string; slug?: string };
     rounds: RoundDisplay[];
     registrations: RegistrationDisplay[];
     matches: MatchDisplay[];
@@ -80,6 +88,20 @@ function initialMyScores(
           : { ...EMPTY_SECTIONS };
       result[reg.id] = { score: mine.score, feedback: mine.feedback ?? undefined, sections };
     }
+  }
+  return result;
+}
+
+function initialBornToDanceScores(
+  registrations: RegistrationDisplay[],
+  slotId: string,
+): Record<string, BornToDanceSavedScore> {
+  const result: Record<string, BornToDanceSavedScore> = {};
+  for (const reg of registrations) {
+    const mine = reg.dancerScores.find((s) => s.judgeSlotId === slotId);
+    if (!mine || mine.criteria == null || typeof mine.criteria !== "object") continue;
+    const criteria = criteriaFromRecord(mine.criteria as Record<string, unknown>);
+    result[reg.id] = { score: mine.score, criteria, feedback: mine.feedback };
   }
   return result;
 }
@@ -125,9 +147,13 @@ export function ScoringInterface({
     () => Object.fromEntries(data.category.registrations.map((reg) => [reg.id, null])),
   );
   const [dancerFeedback, setDancerFeedback] = useState<Record<string, string>>(() => initialDancerFeedback(data.category.registrations, slotId));
+  const [bornToDanceScores, setBornToDanceScores] = useState<Record<string, BornToDanceSavedScore>>(
+    () => initialBornToDanceScores(data.category.registrations, slotId),
+  );
   const [error, setError] = useState("");
 
   const eventId = data.category.event.id;
+  const isBornToDance = isBornToDanceEvent(data.category.event.slug);
 
   const activeRound = rounds.find((r) => r.order === currentPhaseOrder && r.phaseStatus === "ACTIVE") ?? initialActiveRound ?? null;
 
@@ -147,12 +173,15 @@ export function ScoringInterface({
       if (Array.isArray(slot.matches)) setLiveMatches(slot.matches);
       if (slot.category?.rounds) setRounds(slot.category.rounds);
       if (slot.category?.currentPhaseOrder != null) setCurrentPhaseOrder(slot.category.currentPhaseOrder);
-      if (slot.category?.registrations) setRegistrations(slot.category.registrations);
+      if (slot.category?.registrations) {
+        setRegistrations(slot.category.registrations);
+        setBornToDanceScores(initialBornToDanceScores(slot.category.registrations, slotId));
+      }
       setError("");
     } catch {
       setError("Network error. Please try again.");
     }
-  }, [code]);
+  }, [code, slotId]);
 
   // Socket connection
   useEffect(() => {
@@ -181,9 +210,15 @@ export function ScoringInterface({
       );
     });
 
-    socket.on("dancer:updated", ({ judgeSlotId, registrationId, score, sections, feedback }) => {
+    socket.on("dancer:updated", ({ judgeSlotId, registrationId, score, sections, criteria, feedback }) => {
       if (judgeSlotId !== slotId) return;
       setMyDancerScores((prev) => ({ ...prev, [registrationId]: { score, feedback: feedback ?? undefined, sections } }));
+      if (criteria != null && typeof criteria === "object") {
+        setBornToDanceScores((prev) => ({
+          ...prev,
+          [registrationId]: { score, criteria: criteriaFromRecord(criteria), feedback },
+        }));
+      }
       if (feedback) setDancerFeedback((prev) => ({ ...prev, [registrationId]: feedback }));
       setDraftScores((prev) => ({ ...prev, [registrationId]: null }));
     });
@@ -311,6 +346,43 @@ export function ScoringInterface({
     }
   }
 
+  async function submitBornToDanceScore(
+    registrationId: string,
+    criteria: BornToDanceCriteria,
+    feedback?: string,
+  ) {
+    if (!isBornToDanceComplete(criteria)) return;
+
+    const total = bornToDanceTotal(criteria);
+    setSubmitting((prev) => ({ ...prev, [registrationId]: true }));
+    setError("");
+    try {
+      const res = await fetch(`/api/judge-slots/${code}/dancer-score`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          registrationId,
+          score: total,
+          criteria,
+          feedback: feedback || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        setError(await responseError(res, "Failed to submit score."));
+        return;
+      }
+      setBornToDanceScores((prev) => ({
+        ...prev,
+        [registrationId]: { score: total, criteria, feedback },
+      }));
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSubmitting((prev) => ({ ...prev, [registrationId]: false }));
+    }
+  }
+
   const matches = liveMatches;
 
   return (
@@ -330,6 +402,14 @@ export function ScoringInterface({
       {error ? <p className="mb-lg text-body-sm text-accent">{error}</p> : null}
 
       {isRosterMode ? (
+        isBornToDance ? (
+          <BornToDanceScoring
+            registrations={registrations}
+            savedScores={bornToDanceScores}
+            submitting={submitting}
+            onSubmit={submitBornToDanceScore}
+          />
+        ) : (
         <div>
           <div className="mb-lg border border-line p-lg">
             <p className="font-display text-title-md uppercase">
@@ -418,6 +498,7 @@ export function ScoringInterface({
             </p>
           )}
         </div>
+        )
       ) : matches.length === 0 ? (
         <p className="border border-line p-lg text-ink-muted">
           No active matches yet. Waiting for the organizer to start the round.

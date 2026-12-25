@@ -12,6 +12,7 @@ import { BATTLE_FORMATS, CATEGORY_FORMAT_LABELS, COMPETITION_FORMATS, EVENT_TYPE
 import { INDIAN_STATES } from "@/lib/states";
 import { responseError } from "@/lib/client-error";
 import { displayPhone } from "@/lib/phone";
+import { MAX_JUDGE_SCORE, MAX_TOTAL_SCORE, MAIN_JUDGE_COUNT, isBornToDanceEvent } from "@/lib/born-to-dance-scoring";
 import { downloadRosterXlsx } from "@/lib/registration-export";
 import type { RegistrationRosterRow } from "@/lib/registration-roster";
 import { AdvancementStudio } from "@/components/advancement-studio";
@@ -605,6 +606,7 @@ export function EventDashboard({ event: initialEvent }: { event: EventWithRelati
                   <CypherDancerPicker
                     key={`${category.id}-${controlRoomKey}`}
                     eventId={event.id}
+                    eventSlug={event.slug}
                     categoryId={category.id}
                     query={categoryQueries[category.id] ?? ""}
                     advanceCount={category.rounds.find((r) => r.order === category.currentPhaseOrder)?.advanceCount ?? null}
@@ -2533,7 +2535,7 @@ function JudgeSlotRow({
   );
 }
 
-function CypherDancerPicker({ eventId, categoryId, onResult, query = "", advanceCount = null }: { eventId: string; categoryId: string; onResult: (ok: boolean, message?: string) => void; query?: string; advanceCount?: number | null }) {
+function CypherDancerPicker({ eventId, eventSlug, categoryId, onResult, query = "", advanceCount = null }: { eventId: string; eventSlug?: string; categoryId: string; onResult: (ok: boolean, message?: string) => void; query?: string; advanceCount?: number | null }) {
   const router = useRouter();
   const [regs, setRegs] = useState<Array<{ id: string; user: { name: string | null }; teamName?: string | null; crew: string | null; seed: number | null; dancerScores: Array<{ score: number }>; members?: Array<{ status: string; user: { name: string | null; username: string | null } }> }>>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -2569,6 +2571,7 @@ function CypherDancerPicker({ eventId, categoryId, onResult, query = "", advance
     setSelected(next);
   };
 
+  const isBornToDance = isBornToDanceEvent(eventSlug);
   const scoreOf = (reg: (typeof regs)[number]) => reg.dancerScores.reduce((s, d) => s + d.score, 0);
   const hasScores = regs.some((reg) => reg.dancerScores.length > 0);
   const needle = query.trim().toLowerCase();
@@ -2619,8 +2622,9 @@ function CypherDancerPicker({ eventId, categoryId, onResult, query = "", advance
   return (
     <div className="mt-lg border-t border-line pt-md">
        <p className="font-mono text-[0.7rem] uppercase text-ink-muted mb-xs">Select entries to advance</p>
-       <p className="mb-md text-body-sm text-ink-muted">
+        <p className="mb-md text-body-sm text-ink-muted">
           Tick complete entries that move to the next round, then confirm. {hasScores ? "Ranked by total score, highest first." : ""}
+          {isBornToDance ? ` Max ${MAX_TOTAL_SCORE} for ${MAIN_JUDGE_COUNT} main judges (${MAX_JUDGE_SCORE} each).` : ""}
         </p>
        {advanceCount != null && hasScores && !needle ? (
          <div className="mb-md flex flex-wrap items-center gap-sm">
@@ -2652,7 +2656,13 @@ function CypherDancerPicker({ eventId, categoryId, onResult, query = "", advance
             <span className="w-6 shrink-0 text-right font-mono text-xs text-ink-muted">{index + 1}</span>
             <span className="w-10 shrink-0 font-mono text-xs text-ink-muted">{reg.seed != null ? `#${reg.seed}` : "—"}</span>
              <span className="flex-1">{reg.teamName ?? reg.user.name} {reg.members && reg.members.length > 1 ? <span className="ml-sm text-xs text-ink-muted">({reg.members.filter((member) => member.status === "ACCEPTED").map((member) => member.user.name ?? member.user.username).join(" · ")})</span> : reg.crew ? `(${reg.crew})` : ''}</span>
-            <span className="font-mono text-sm text-accent">{judgeCount > 0 ? total : "—"}</span>
+            <span className="font-mono text-sm text-accent">
+              {judgeCount > 0
+                ? isBornToDance
+                  ? `${total}/${MAX_TOTAL_SCORE}`
+                  : total
+                : "—"}
+            </span>
             <span className="w-20 text-right text-xs text-ink-muted">{judgeCount > 0 ? `${judgeCount} judge${judgeCount > 1 ? "s" : ""}` : "no score"}</span>
           </label>
         );

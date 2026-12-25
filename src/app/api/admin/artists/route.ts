@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import { badRequest, conflict, serverError } from "@/lib/api";
+import { badRequest, serverError } from "@/lib/api";
+import { normalizePhone } from "@/lib/phone";
+import { phoneConflictResponse } from "@/lib/credential-updates";
 
 export async function POST(req: Request) {
   try {
@@ -11,18 +13,15 @@ export async function POST(req: Request) {
 
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const phoneRaw = typeof body?.phone === "string" ? body.phone : "";
-    const phone = phoneRaw.replace(/\D/g, "");
+    const phone = normalizePhone(phoneRaw);
     const password = typeof body?.password === "string" ? body.password : "";
 
     if (!name) return badRequest("Name is required.");
-    if (phone.length !== 10) return badRequest("Enter a valid 10-digit mobile number.");
+    if (!phone) return badRequest("Enter a valid 10-digit mobile number.");
     if (!password || password.length < 8) return badRequest("Password must be at least 8 characters.");
 
-    const existingByPhone = await prisma.user.findFirst({
-      where: { OR: [{ phone }, { phone: `+91${phone}` }, { phone: { endsWith: phone } }] },
-      select: { id: true },
-    });
-    if (existingByPhone) return conflict("A user with this phone number already exists.");
+    const conflictResponse = await phoneConflictResponse(phone);
+    if (conflictResponse) return conflictResponse;
 
     const passwordHash = await bcrypt.hash(password, 12);
 
@@ -30,6 +29,7 @@ export async function POST(req: Request) {
       data: {
         name,
         phone,
+        whatsappNumber: phone,
         passwordHash,
         plainPassword: password,
         role: "ARTIST",

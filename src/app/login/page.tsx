@@ -2,7 +2,6 @@
 
 import { FormEvent, useRef, useState } from "react";
 import { getSession, signIn } from "next-auth/react";
-import { responseError } from "@/lib/client-error";
 
 const ROLE_HOME: Record<string, string> = {
   ADMIN: "/admin",
@@ -77,33 +76,43 @@ export default function LoginPage() {
     setPassword(formPassword);
     credentials.current = { identifier: formIdentifier, password: formPassword };
 
-    const res = await fetch("/api/auth/signin-check", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: formIdentifier, password: formPassword }),
+    const result = await signIn("credentials", {
+      identifier: formIdentifier,
+      password: formPassword,
+      redirect: false,
+      callbackUrl: "/",
     });
 
-    if (!res.ok) {
-      setIsSubmitting(false);
-      setError(await responseError(res, "Invalid phone number, username, or password."));
+    if (result && !result.error) {
+      const session = await getSession();
+      const role = session?.user?.role;
+      window.location.assign(role ? (ROLE_HOME[role] ?? "/") : "/");
       return;
     }
 
-    const { matches }: { matches: Profile[] } = await res.json();
+    try {
+      const res = await fetch("/api/auth/signin-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: formIdentifier, password: formPassword }),
+      });
 
-    if (matches.length === 0) {
+      if (res.ok) {
+        const { matches }: { matches: Profile[] } = await res.json();
+        if (matches.length > 1) {
+          setProfiles(matches);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+    } catch {
       setIsSubmitting(false);
       setError("Invalid phone number, username, or password.");
       return;
     }
 
-    if (matches.length === 1) {
-      await finishSignIn(formIdentifier, formPassword);
-      return;
-    }
-
-    setProfiles(matches);
     setIsSubmitting(false);
+    setError("Invalid phone number, username, or password.");
   }
 
   return (

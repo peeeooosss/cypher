@@ -260,6 +260,7 @@ export default async function ArtistPage({ searchParams }: PageProps) {
                   judgeName: ds.judgeSlot.name ?? ds.judgeSlot.code,
                   score: ds.score,
                   feedback: ds.feedback,
+                  criteria: ds.criteria as Record<string, number> | null | undefined,
                   musicality: ds.musicality,
                   foundation: ds.foundation,
                   presentation: ds.presentation,

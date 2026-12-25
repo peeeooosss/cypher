@@ -4,6 +4,7 @@ import { RegistrationMemberStatus, RegistrationStatus } from "@/generated/prisma
 import { badRequest, conflict, forbidden, isUniqueConstraintError, notFound, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { normalizePhone } from "@/lib/phone";
+import { CREDENTIALS_VERSION_BUMP, phoneConflictResponse } from "@/lib/credential-updates";
 import { prisma } from "@/lib/prisma";
 
 const updateRegistrationSchema = z.object({
@@ -146,15 +147,12 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
             return badRequest("Enter a valid 10-digit mobile number.");
           }
           if (normalized) {
-            const sameRole = await prisma.user.count({
-              where: { phone: normalized, role: target.role, NOT: { id: registration.userId } },
-            });
-            if (sameRole > 0) {
-              return conflict("That phone number is already used by another Artist");
-            }
+            const conflictResponse = await phoneConflictResponse(normalized, registration.userId);
+            if (conflictResponse) return conflictResponse;
           }
           const whatsappMatchesPhone = Boolean(target.whatsappNumber && target.whatsappNumber === target.phone);
           userUpdate.phone = normalized;
+          userUpdate.credentialsVersion = CREDENTIALS_VERSION_BUMP;
           if (normalized && (!target.whatsappNumber || whatsappMatchesPhone)) {
             userUpdate.whatsappNumber = normalized;
           } else if (!normalized && whatsappMatchesPhone) {

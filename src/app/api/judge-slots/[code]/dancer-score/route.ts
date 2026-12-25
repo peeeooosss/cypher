@@ -4,18 +4,26 @@ import { badRequest, notFound, serverError, unauthorized } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { emitToSocket } from "@/lib/socket-emit";
 import { sectionTotal } from "@/lib/scoring-sections";
+import {
+  bornToDanceCriteriaSchema,
+  bornToDanceTotal,
+  isBornToDanceEvent,
+  MAX_JUDGE_SCORE,
+  type BornToDanceCriteria,
+} from "@/lib/born-to-dance-scoring";
 import { SectionScoresSchema } from "@/lib/socket/types";
 
 type Context = { params: Promise<{ code: string }> };
 
 const scoreSchema = z.object({
   registrationId: z.string().min(1),
-  score: z.number().min(0).max(20).optional(),
+  score: z.number().min(0).max(MAX_JUDGE_SCORE).optional(),
   sections: SectionScoresSchema.optional(),
+  criteria: bornToDanceCriteriaSchema.optional(),
   feedback: z.string().trim().max(500).optional(),
 }).superRefine((val, ctx) => {
-  if (val.sections == null && val.score == null) {
-    ctx.addIssue({ code: "custom", message: "Provide sections or a score" });
+  if (val.criteria == null && val.sections == null && val.score == null) {
+    ctx.addIssue({ code: "custom", message: "Provide sections, criteria, or a score" });
   }
 });
 
@@ -39,7 +47,7 @@ export async function GET(_: Request, { params }: Context) {
 
     const scores = await prisma.dancerScore.findMany({
       where: { judgeSlotId: slot.id, roundFormatId: currentPhase.id },
-      select: { registrationId: true, score: true, feedback: true, roundFormatId: true, musicality: true, foundation: true, presentation: true, execution: true },
+      select: { registrationId: true, score: true, criteria: true, feedback: true, roundFormatId: true, musicality: true, foundation: true, presentation: true, execution: true },
     });
 
     return NextResponse.json(scores);
@@ -54,7 +62,12 @@ export async function POST(request: Request, { params }: Context) {
     const { code } = await params;
     const slot = await prisma.judgeSlot.findUnique({
       where: { code: code.toUpperCase() },
-      select: { id: true, isActive: true, categoryId: true },
+      select: {
+        id: true,
+        isActive: true,
+        categoryId: true,
+        category: { select: { event: { select: { slug: true } } } },
+      },
     });
     if (!slot) return notFound("Judge slot");
     if (!slot.isActive) return unauthorized();
@@ -64,7 +77,12 @@ export async function POST(request: Request, { params }: Context) {
       return badRequest(parsed.error.issues[0]?.message ?? "Invalid score");
     }
 
-    const { registrationId, score, feedback, sections } = parsed.data;
+    const { registrationId, score, feedback, sections, criteria } = parsed.data;
+    const isBornToDance = isBornToDanceEvent(slot.category?.event.slug);
+
+    if (isBornToDance && (criteria == null || !Number.isInteger(score ?? 0))) {
+      return badRequest("Provide all 8 criteria as whole numbers from 0 to 5");
+    }
 
     const registration = await prisma.registration.findFirst({
       where: { id: registrationId, categoryId: slot.categoryId, status: "CONFIRMED" },
@@ -79,9 +97,12 @@ export async function POST(request: Request, { params }: Context) {
     if (!currentPhase) return badRequest("No active phase to score");
 
     const hasSections = sections != null;
-    const total = hasSections
-      ? sectionTotal({ MUSICALITY: sections!.musicality, FOUNDATION: sections!.foundation, PRESENTATION: sections!.presentation, EXECUTION: sections!.execution })
-      : (score ?? 0);
+    const hasCriteria = isBornToDance && criteria != null;
+    const total = hasCriteria
+      ? bornToDanceTotal(criteria as BornToDanceCriteria)
+      : hasSections
+        ? sectionTotal({ MUSICALITY: sections!.musicality, FOUNDATION: sections!.foundation, PRESENTATION: sections!.presentation, EXECUTION: sections!.execution })
+        : (score ?? 0);
 
     const dancerScore = await prisma.dancerScore.upsert({
       where: {
@@ -93,10 +114,23 @@ export async function POST(request: Request, { params }: Context) {
       },
       update: {
         score: total,
-        musicality: hasSections ? sections!.musicality : undefined,
-        foundation: hasSections ? sections!.foundation : undefined,
-        presentation: hasSections ? sections!.presentation : undefined,
-        execution: hasSections ? sections!.execution : undefined,
+        ...(hasCriteria
+          ? {
+              criteria: criteria as BornToDanceCriteria,
+              musicality: null,
+              foundation: null,
+              presentation: null,
+              execution: null,
+            }
+          : { criteria: undefined }),
+        ...(hasSections
+          ? {
+              musicality: sections!.musicality,
+              foundation: sections!.foundation,
+              presentation: sections!.presentation,
+              execution: sections!.execution,
+            }
+          : {}),
         feedback: feedback ?? null,
       },
       create: {
@@ -104,6 +138,7 @@ export async function POST(request: Request, { params }: Context) {
         registrationId,
         roundFormatId: currentPhase.id,
         score: total,
+        ...(hasCriteria ? { criteria: criteria as BornToDanceCriteria } : {}),
         musicality: hasSections ? sections!.musicality : null,
         foundation: hasSections ? sections!.foundation : null,
         presentation: hasSections ? sections!.presentation : null,
@@ -123,7 +158,8 @@ export async function POST(request: Request, { params }: Context) {
         registrationId,
         roundFormatId: currentPhase.id,
         score: total,
-        sections: hasSections ? { musicality: sections!.musicality, foundation: sections!.foundation, presentation: sections!.presentation, execution: sections!.execution } : undefined,
+        ...(hasCriteria ? { criteria: criteria as BornToDanceCriteria } : {}),
+        ...(hasSections ? { sections: { musicality: sections!.musicality, foundation: sections!.foundation, presentation: sections!.presentation, execution: sections!.execution } } : {}),
       });
     }
 

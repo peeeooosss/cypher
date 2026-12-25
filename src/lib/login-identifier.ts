@@ -1,6 +1,8 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { type UserRole } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { withPgRetry } from "@/lib/db-retry";
 
 export type AuthCandidate = {
   id: string;
@@ -10,6 +12,7 @@ export type AuthCandidate = {
   role: UserRole;
   avatarUrl: string | null;
   passwordHash: string | null;
+  credentialsVersion: number;
 };
 
 const CANDIDATE_SELECT = {
@@ -20,6 +23,7 @@ const CANDIDATE_SELECT = {
   role: true,
   avatarUrl: true,
   passwordHash: true,
+  credentialsVersion: true,
 } as const;
 
 export function normalizeLoginUsername(input: string): string | null {
@@ -32,27 +36,17 @@ export async function findAuthCandidates(identifier: string): Promise<AuthCandid
   const phone = normalizePhone(trimmed);
   const username = normalizeLoginUsername(trimmed);
 
-  const [byPhone, byUsername] = await Promise.all([
-    phone
-      ? prisma.user.findMany({ where: { phone }, select: CANDIDATE_SELECT })
-      : Promise.resolve([]),
-    username
-      ? prisma.user.findMany({ where: { username, role: "ARTIST" }, select: CANDIDATE_SELECT })
-      : Promise.resolve([]),
-  ]);
+  const conditions: Prisma.UserWhereInput[] = [];
+  if (phone) conditions.push({ phone });
+  if (username) conditions.push({ username, role: "ARTIST" });
+  if (trimmed.includes("@")) conditions.push({ email: trimmed.toLowerCase() });
 
-  const candidates = new Map<string, AuthCandidate>();
-  for (const candidate of [...byPhone, ...byUsername]) {
-    candidates.set(candidate.id, candidate);
-  }
+  if (conditions.length === 0) return [];
 
-  if (candidates.size === 0 && trimmed.includes("@")) {
-    const emailUser = await prisma.user.findUnique({
-      where: { email: trimmed.toLowerCase() },
+  return withPgRetry(() =>
+    prisma.user.findMany({
+      where: { OR: conditions },
       select: CANDIDATE_SELECT,
-    });
-    if (emailUser) candidates.set(emailUser.id, emailUser);
-  }
-
-  return Array.from(candidates.values());
+    }),
+  );
 }

@@ -29,6 +29,7 @@ type LegacyEvents = {
     roundFormatId: string;
     score: number;
     sections?: SectionScoresInput;
+    criteria?: Record<string, number> | null;
   };
 };
 

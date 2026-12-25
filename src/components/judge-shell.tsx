@@ -24,7 +24,7 @@ type RegistrationDisplay = {
   city: string | null;
   status: string;
   user: { name: string | null; email: string | null };
-  dancerScores: { roundFormatId: string; score: number; judgeSlotId: string }[];
+  dancerScores: { roundFormatId: string; score: number; criteria?: unknown; judgeSlotId: string }[];
 };
 
 type MatchDisplay = {
@@ -64,7 +64,7 @@ type EnrichedSlot = {
     id: string;
     name: string;
     currentPhaseOrder: number | null;
-    event: { id: string; title: string };
+    event: { id: string; title: string; slug?: string };
     rounds: RoundDisplay[];
     registrations: RegistrationDisplay[];
     matches: MatchDisplay[];

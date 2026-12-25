@@ -4,7 +4,8 @@ import type { UserRole } from "@/generated/prisma/enums";
 import { authOptions } from "@/lib/auth";
 
 export async function getCurrentUser() {
-  return (await getServerSession(authOptions))?.user ?? null;
+  const session = await getServerSession(authOptions);
+  return session?.user?.id ? session.user : null;
 }
 
 export async function requireRole(...allowedRoles: UserRole[]) {

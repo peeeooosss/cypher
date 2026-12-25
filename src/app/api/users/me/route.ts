@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { normalizePhone } from "@/lib/phone";
+import { CREDENTIALS_VERSION_BUMP, phoneConflictResponse } from "@/lib/credential-updates";
 import { isReservedUsername } from "@/lib/profile-url";
 
 const nullableString = (max: number) =>
@@ -95,12 +96,8 @@ export async function PATCH(request: Request) {
       }
 
       if (normalized) {
-        const sameRole = await prisma.user.count({
-          where: { phone: normalized, role: user.role, NOT: { id: user.id } },
-        });
-        if (sameRole > 0) {
-          return conflict("That phone number is already used by another Artist");
-        }
+        const conflictResponse = await phoneConflictResponse(normalized, user.id);
+        if (conflictResponse) return conflictResponse;
       }
 
       const current = await prisma.user.findUnique({
@@ -121,6 +118,7 @@ export async function PATCH(request: Request) {
       where: { id: user.id },
       data: {
         ...data,
+        ...(data.phone !== undefined ? { credentialsVersion: CREDENTIALS_VERSION_BUMP } : {}),
         ...(socialLinks !== undefined
           ? { socialLinks: socialLinks === null ? Prisma.DbNull : socialLinks }
           : {}),

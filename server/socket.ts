@@ -17,6 +17,7 @@ import {
   getMatchState,
 } from "../src/lib/live-match";
 import { sectionTotal } from "../src/lib/scoring-sections";
+import { bornToDanceCriteriaSchema, bornToDanceTotal, type BornToDanceCriteria } from "../src/lib/born-to-dance-scoring";
 import { SectionScoresSchema } from "../src/lib/socket/types";
 import {
   JoinRoomSchema,
@@ -94,12 +95,13 @@ const dancerScoreSchema = z.object({
   eventId: z.string().cuid(),
   registrationId: z.string().cuid(),
   roundFormatId: z.string().cuid(),
-  score: z.number().min(0).max(20).optional(),
+  score: z.number().min(0).max(40).optional(),
   sections: SectionScoresSchema.optional(),
+  criteria: bornToDanceCriteriaSchema.optional(),
   feedback: z.string().optional(),
 }).superRefine((val, ctx) => {
-  if (val.sections == null && val.score == null) {
-    ctx.addIssue({ code: "custom", message: "Provide sections or a score" });
+  if (val.sections == null && val.criteria == null && val.score == null) {
+    ctx.addIssue({ code: "custom", message: "Provide sections, criteria, or a score" });
   }
 });
 
@@ -540,14 +542,17 @@ io.on("connection", (socket) => {
     if (!socket.rooms.has(`event:${parsed.data.eventId}`)) { acknowledge?.({ error: "Join the event before scoring" }); return; }
 
     const hasSections = parsed.data.sections != null;
-    const total = hasSections
-      ? sectionTotal({
-          MUSICALITY: parsed.data.sections!.musicality,
-          FOUNDATION: parsed.data.sections!.foundation,
-          PRESENTATION: parsed.data.sections!.presentation,
-          EXECUTION: parsed.data.sections!.execution,
-        })
-      : (parsed.data.score ?? 0);
+    const hasCriteria = parsed.data.criteria != null;
+    const total = hasCriteria
+      ? bornToDanceTotal(parsed.data.criteria as BornToDanceCriteria)
+      : hasSections
+        ? sectionTotal({
+            MUSICALITY: parsed.data.sections!.musicality,
+            FOUNDATION: parsed.data.sections!.foundation,
+            PRESENTATION: parsed.data.sections!.presentation,
+            EXECUTION: parsed.data.sections!.execution,
+          })
+        : (parsed.data.score ?? 0);
 
     const dancerScore = await prisma.dancerScore.upsert({
       where: {
@@ -559,6 +564,7 @@ io.on("connection", (socket) => {
       },
       update: {
         score: total,
+        ...(hasCriteria ? { criteria: parsed.data.criteria as BornToDanceCriteria } : {}),
         musicality: hasSections ? parsed.data.sections!.musicality : undefined,
         foundation: hasSections ? parsed.data.sections!.foundation : undefined,
         presentation: hasSections ? parsed.data.sections!.presentation : undefined,
@@ -570,6 +576,7 @@ io.on("connection", (socket) => {
         registrationId: parsed.data.registrationId,
         roundFormatId: parsed.data.roundFormatId,
         score: total,
+        ...(hasCriteria ? { criteria: parsed.data.criteria as BornToDanceCriteria } : {}),
         musicality: hasSections ? parsed.data.sections!.musicality : null,
         foundation: hasSections ? parsed.data.sections!.foundation : null,
         presentation: hasSections ? parsed.data.sections!.presentation : null,
@@ -585,6 +592,7 @@ io.on("connection", (socket) => {
       roundFormatId: parsed.data.roundFormatId,
       score: total,
       sections: parsed.data.sections ?? undefined,
+      ...(hasCriteria ? { criteria: parsed.data.criteria as BornToDanceCriteria } : {}),
       feedback: parsed.data.feedback ?? null,
     });
     acknowledge?.({});

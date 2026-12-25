@@ -65,7 +65,7 @@ export function AdminCredentialsForm({
     <div className="mt-md border border-line bg-paper-soft p-lg">
       <h3 className="font-display text-title-md uppercase">Phone &amp; password</h3>
       <p className="mt-xs text-body-sm text-ink-muted">
-        Update the {roleLabel}&apos;s sign-in phone number or password. The phone may be shared with a profile of the other role.
+        Update the {roleLabel}&apos;s sign-in phone number or password. Each phone number must be unique across all accounts.
       </p>
 
       <div className="mt-md grid gap-sm sm:grid-cols-2">

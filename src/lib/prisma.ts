@@ -14,7 +14,17 @@ function createPrismaClient() {
     throw new Error("DATABASE_URL is not configured");
   }
 
-  return new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString })) });
+  return new PrismaClient({
+    adapter: new PrismaPg(
+      new Pool({
+        connectionString,
+        max: 10,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 10_000,
+        maxUses: 7500,
+      }),
+    ),
+  });
 }
 
 function getPrisma() {

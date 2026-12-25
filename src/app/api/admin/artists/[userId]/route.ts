@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
-import { forbidden, notFound, serverError, unauthorized, badRequest, conflict } from "@/lib/api";
+import { forbidden, notFound, serverError, unauthorized, badRequest } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { getAdminArtist } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+import { CREDENTIALS_VERSION_BUMP, phoneConflictResponse } from "@/lib/credential-updates";
 import { z } from "zod";
 import { GIG_WORK_DURATION_MS } from "@/lib/money";
 
@@ -72,10 +73,11 @@ export async function PATCH(req: Request, { params }: Context) {
       return notFound("Artist");
     }
 
-    const data: { isSuspended?: boolean; gigWorkEnabledAt?: Date | null; gigWorkExpiresAt?: Date | null; phone?: string; whatsappNumber?: string; passwordHash?: string; plainPassword?: string } = {};
+    const data: { isSuspended?: boolean; gigWorkEnabledAt?: Date | null; gigWorkExpiresAt?: Date | null; phone?: string; whatsappNumber?: string; passwordHash?: string; plainPassword?: string; credentialsVersion?: { increment: number } } = {};
 
     if (body.isSuspended !== undefined) {
       data.isSuspended = body.isSuspended;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     if (body.gigWorkEnabled !== undefined) {
@@ -94,19 +96,17 @@ export async function PATCH(req: Request, { params }: Context) {
       if (!normalizedPhone) {
         return badRequest("Enter a valid 10-digit mobile number.");
       }
-      const sameRole = await prisma.user.count({
-        where: { phone: normalizedPhone, role: "ARTIST", NOT: { id: userId } },
-      });
-      if (sameRole > 0) {
-        return conflict("That phone number is already used by another Artist");
-      }
+      const conflictResponse = await phoneConflictResponse(normalizedPhone, userId);
+      if (conflictResponse) return conflictResponse;
       data.phone = normalizedPhone;
       data.whatsappNumber = normalizedPhone;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     if (body.password !== undefined) {
       data.passwordHash = await hash(body.password, 12);
       data.plainPassword = body.password;
+      data.credentialsVersion = CREDENTIALS_VERSION_BUMP;
     }
 
     const updated = await prisma.user.update({

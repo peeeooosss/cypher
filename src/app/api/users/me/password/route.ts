@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { badRequest, serverError, unauthorized } from "@/lib/api";
+import { CREDENTIALS_VERSION_BUMP } from "@/lib/credential-updates";
 
 export async function POST(req: Request) {
   try {
@@ -33,7 +34,11 @@ export async function POST(req: Request) {
     const passwordHash = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
       where: { id: session.user.id },
-      data: { passwordHash, plainPassword: newPassword },
+      data: {
+        passwordHash,
+        plainPassword: newPassword,
+        credentialsVersion: CREDENTIALS_VERSION_BUMP,
+      },
     });
 
     return NextResponse.json({ ok: true });

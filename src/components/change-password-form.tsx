@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { signOut } from "next-auth/react";
 import { responseError } from "@/lib/client-error";
 
 export function ChangePasswordForm() {
@@ -49,6 +50,7 @@ export function ChangePasswordForm() {
       setNewPassword("");
       setConfirmPassword("");
       setIsSubmitting(false);
+      await signOut({ callbackUrl: "/login" });
     } catch {
       setError("Failed to change password.");
       setIsSubmitting(false);

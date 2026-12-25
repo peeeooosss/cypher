@@ -1,8 +1,12 @@
 import { compare } from "bcryptjs";
 import type { NextAuthOptions } from "next-auth";
+import type { Session } from "next-auth";
+import type { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { z } from "zod";
 import { findAuthCandidates } from "@/lib/login-identifier";
+import { prisma } from "@/lib/prisma";
+import { withPgRetry } from "@/lib/db-retry";
 
 const credentialsSchema = z.object({
   identifier: z.string().trim().min(3),
@@ -69,6 +73,7 @@ export const authOptions: NextAuthOptions = {
           name: user.name,
           role: user.role,
           avatarUrl: user.avatarUrl,
+          credentialsVersion: user.credentialsVersion,
         };
       },
     }),
@@ -77,14 +82,46 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.credentialsVersion = user.credentialsVersion;
         token.role = user.role;
         token.avatarUrl = user.avatarUrl;
         token.phone = user.phone;
+        return token;
       }
 
+      if (!token.id) return token;
+
+      const current = await withPgRetry(() =>
+        prisma.user.findUnique({
+          where: { id: token.id },
+          select: {
+            role: true,
+            avatarUrl: true,
+            phone: true,
+            isSuspended: true,
+            credentialsVersion: true,
+          },
+        }),
+      );
+
+      if (
+        !current ||
+        current.isSuspended ||
+        current.credentialsVersion !== token.credentialsVersion
+      ) {
+        return {} as JWT;
+      }
+
+      token.role = current.role;
+      token.avatarUrl = current.avatarUrl;
+      token.phone = current.phone;
       return token;
     },
     async session({ session, token }) {
+      if (!token.id) {
+        return {} as Session;
+      }
+
       if (session.user) {
         if (token.id) {
           session.user.id = token.id;
