@@ -47,7 +47,9 @@ function lanePayload(corner: string, registrationId: string | null, reg: LaneReg
 
 type RosterRow = {
   id: string;
+  createdAt: Date;
   name: string;
+  memberNames: string[];
   crew: string | null;
   style: string | null;
   musicFileName: string | null;
@@ -56,12 +58,9 @@ type RosterRow = {
   status: string;
 };
 
-/** Seed-ordered roster — unseeded entries sort last, then alphabetically. */
 function rosterOf(regs: RosterRow[]): RosterRow[] {
   return [...regs].sort(
-    (a, b) =>
-      (a.seed ?? Number.MAX_SAFE_INTEGER) - (b.seed ?? Number.MAX_SAFE_INTEGER) ||
-      a.name.localeCompare(b.name),
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
   );
 }
 
@@ -138,14 +137,23 @@ export async function GET() {
         musicFileUrl: true,
         seed: true,
         status: true,
+        createdAt: true,
         user: { select: { name: true, username: true } },
+        members: {
+          where: { status: "ACCEPTED" },
+          select: { user: { select: { name: true, username: true } } },
+        },
       },
     });
     const participantsByCategory = new Map<string, RosterRow[]>();
     for (const reg of registrations) {
       const row: RosterRow = {
         id: reg.id,
+        createdAt: reg.createdAt,
         name: reg.teamName ?? reg.user.name ?? (reg.user.username ? `@${reg.user.username}` : "Unnamed"),
+        memberNames: reg.members.map(
+          (member) => member.user.name ?? (member.user.username ? `@${member.user.username}` : "Unnamed"),
+        ),
         crew: reg.crew,
         style: reg.style,
         musicFileName: reg.musicFileName,

@@ -46,6 +46,7 @@ type Phase = {
 type Participant = {
   id: string;
   name: string;
+  memberNames: string[];
   crew: string | null;
   seed: number | null;
   status: string;
@@ -94,6 +95,16 @@ function entryTone(status: string): "neutral" | "success" | "warning" {
   if (status === "CONFIRMED") return "success";
   if (status === "WITHDRAWN") return "warning";
   return "neutral";
+}
+
+function phaseLineOf(category: Category): string {
+  return category.currentPhaseOrder != null
+    ? `Phase ${(category.currentPhaseOrder ?? 0) + 1} of ${category.rounds.length}: ${
+        category.rounds.find((r) => r.order === category.currentPhaseOrder)?.label ?? "Active"
+      }`
+    : category.rounds.length > 0 && category.rounds.every((r) => r.phaseStatus === "COMPLETE")
+      ? "All phases complete"
+      : "Not started";
 }
 
 const NO_BATTLE_ROUND = ["CYPHER", "QUALIFIER"];
@@ -171,12 +182,50 @@ function NowNextCard({
   );
 }
 
+function CategoryCard({
+  category,
+  onOpen,
+}: {
+  category: Category;
+  onOpen: () => void;
+}) {
+  const currentNames = category.currentMatch
+    ? category.currentMatch.lanes.map((lane) => lane.name).join(" vs ")
+    : null;
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open ${category.name}`}
+      className="rounded-lg border border-line bg-paper-soft p-md text-left transition-colors hover:border-accent sm:p-lg"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-sm">
+        <h2 className="font-display text-title-md uppercase tracking-wide">{category.name}</h2>
+        {category.activePhase ? <Badge tone="accent">On now</Badge> : null}
+      </div>
+      <p className="mt-xs text-body-sm text-ink-muted">{phaseLineOf(category)}</p>
+      <p className="mt-sm font-mono text-[0.65rem] uppercase text-ink-muted">
+        {category.participants.length} registered
+      </p>
+      <p className="mt-sm break-words text-body-sm">
+        {currentNames ? (
+          <span className="text-ink">Now: {currentNames}</span>
+        ) : (
+          <span className="text-ink-muted">No live match</span>
+        )}
+      </p>
+    </button>
+  );
+}
+
 export function McPortal() {
   const router = useRouter();
   const { toast } = useToast();
   const [state, setState] = useState<PortalState | null>(null);
   const [error, setError] = useState("");
   const [categoryQueries, setCategoryQueries] = useState<Record<string, string>>({});
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -280,6 +329,7 @@ export function McPortal() {
   }
 
   const waHref = `https://wa.me/?text=${encodeURIComponent(runningOrderText())}`;
+  const activeCategory = state.categories.find((c) => c.id === activeCategoryId) ?? null;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-md pb-section pt-lg md:px-xl">
@@ -321,12 +371,31 @@ export function McPortal() {
         </p>
       ) : null}
 
+      {!activeCategory && state.categories.length === 0 ? (
+        <EmptyState
+          title="No categories yet"
+          description="Ask the organizer to add categories to this event."
+        />
+      ) : null}
+
+      {!activeCategory && state.categories.length > 0 ? (
+        <div className="mt-lg grid gap-md sm:grid-cols-2 lg:grid-cols-3">
+          {state.categories.map((category) => (
+            <CategoryCard
+              key={category.id}
+              category={category}
+              onOpen={() => setActiveCategoryId(category.id)}
+            />
+          ))}
+        </div>
+      ) : null}
+
       <div className="mt-lg space-y-xl">
-        {state.categories.map((category) => {
+        {(activeCategory ? [activeCategory] : []).map((category) => {
           const needle = (categoryQueries[category.id] ?? "").trim().toLowerCase();
           const visibleParticipants = needle
             ? category.participants.filter((p) =>
-                `${p.name} ${p.crew ?? ""} ${p.seed != null ? `seed ${p.seed}` : ""}`
+                `${p.name} ${p.memberNames.join(" ")} ${p.crew ?? ""} ${p.seed != null ? `seed ${p.seed}` : ""}`
                   .toLowerCase()
                   .includes(needle),
               )
@@ -339,14 +408,7 @@ export function McPortal() {
               )
             : category.matches;
 
-          const phaseLine =
-            category.currentPhaseOrder != null
-              ? `Phase ${(category.currentPhaseOrder ?? 0) + 1} of ${category.rounds.length}: ${
-                  category.rounds.find((r) => r.order === category.currentPhaseOrder)?.label ?? "Active"
-                }`
-              : category.rounds.length > 0 && category.rounds.every((r) => r.phaseStatus === "COMPLETE")
-                ? "All phases complete"
-                : "Not started";
+          const phaseLine = phaseLineOf(category);
 
           const noBattle = NO_BATTLE_ROUND.includes(category.activePhase?.type ?? "");
 
@@ -354,6 +416,13 @@ export function McPortal() {
             <section key={category.id} className="rounded-lg border border-line bg-paper-soft p-md sm:p-lg">
               <div className="flex flex-wrap items-start justify-between gap-md">
                 <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategoryId(null)}
+                    className="mb-xs font-mono text-body-xs uppercase text-ink-muted hover:text-accent"
+                  >
+                    ← All categories
+                  </button>
                   <h2 className="font-display text-title-md uppercase tracking-wide">{category.name}</h2>
                   <p className="mt-xs text-body-sm text-ink-muted">{phaseLine}</p>
                 </div>
@@ -425,7 +494,7 @@ export function McPortal() {
               <div className="mt-lg">
                 <div className="flex flex-wrap items-center justify-between gap-sm">
                   <p className="text-body-xs font-bold uppercase tracking-[0.2em] text-accent">
-                    All artists ({category.participants.length}) · seed order
+                    All artists ({category.participants.length}) · registration order
                   </p>
                   {needle ? (
                     <p className="text-body-xs text-ink-muted">{visibleParticipants.length} matching</p>
@@ -453,7 +522,9 @@ export function McPortal() {
                           >
                             {p.name}
                           </span>
-                          {p.crew ? (
+                          {p.memberNames.length > 1 ? (
+                            <span className="block break-words text-[0.65rem] text-ink-muted">{p.memberNames.join(" · ")}</span>
+                          ) : p.crew ? (
                             <span className="block break-words text-[0.65rem] uppercase text-ink-muted">{p.crew}</span>
                           ) : null}
                         </span>
