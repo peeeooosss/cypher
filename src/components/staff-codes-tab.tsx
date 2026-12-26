@@ -252,7 +252,7 @@ export function StaffCodesTab({
                 <div className="min-w-0">
                   <p className="font-display text-body-md uppercase">
                     {code.label}{" "}
-                    <span className="font-mono text-[0.65rem] text-ink-muted">···{code.codeHint}</span>
+                    <span className="font-mono text-[0.65rem] text-ink-muted">··{code.codeHint}</span>
                   </p>
                   <p className="mt-px text-body-sm text-ink-muted">
                     {code.lastUsedAt ? `Last used ${new Date(code.lastUsedAt).toLocaleString()}` : "Never used yet"}

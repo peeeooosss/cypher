@@ -12,7 +12,6 @@ const updateRegistrationSchema = z.object({
   paid: z.boolean().optional(),
   paidClaimed: z.literal(true).optional(),
   address: z.string().trim().max(240).nullable().optional(),
-  seed: z.number().int().min(0).optional(),
   teamName: z.string().trim().max(120).nullable().optional(),
   choreographerName: z.string().trim().max(120).nullable().optional(),
   age: z.number().int().min(1).max(120).nullable().optional(),
@@ -127,7 +126,6 @@ export async function PATCH(request: Request, { params }: RegistrationRouteConte
     const userUpdate: Record<string, unknown> = {};
     if (parsed.data.status) updateData.status = parsed.data.status;
     if (isEventOrganizer) {
-      if (parsed.data.seed !== undefined) updateData.seed = parsed.data.seed;
       if (parsed.data.address !== undefined) updateData.address = parsed.data.address ?? null;
       for (const field of ["teamName", "choreographerName", "auditionCity"] as const) {
         if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field] ?? null;

@@ -48,7 +48,6 @@ function lanePayload(corner: string, registrationId: string | null, reg: LaneReg
 
 type RosterRow = {
   id: string;
-  callOrder: number | null;
   createdAt: Date;
   name: string;
   memberNames: string[];
@@ -137,7 +136,6 @@ export async function GET() {
         musicFileName: true,
         musicFileUrl: true,
         seed: true,
-        callOrder: true,
         status: true,
         mcDoneAt: true,
         createdAt: true,
@@ -152,7 +150,6 @@ export async function GET() {
     for (const reg of registrations) {
       const row: RosterRow = {
         id: reg.id,
-        callOrder: reg.callOrder,
         createdAt: reg.createdAt,
         name: reg.teamName ?? reg.user.name ?? (reg.user.username ? `@${reg.user.username}` : "Unnamed"),
         memberNames: reg.members.map(

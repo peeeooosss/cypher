@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { clearStaffSession, createStaffSession, getStaffSession, hashStaffCode } from "@/lib/staff-codes";
 import { isBattleType } from "@/lib/event-types";
 
-const bodySchema = z.object({ code: z.string().trim().min(1).max(40) });
+const bodySchema = z.object({ code: z.string().trim().min(4).max(40) });
 
 export async function POST(request: Request) {
   try {

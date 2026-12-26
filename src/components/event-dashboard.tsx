@@ -144,8 +144,6 @@ type RegistrationRow = {
   userId: string;
   categoryId: string;
   status: RegistrationStatus;
-  seed: number | null;
-  callOrder: number | null;
   style: string | null;
   crew: string | null;
   experience: string | null;
@@ -2899,7 +2897,7 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
         setError(await responseError(res, "Could not save the new order. Please try again."));
         return;
       }
-      setRegistrations(next.map((reg, index) => ({ ...reg, callOrder: index + 1 })));
+      setRegistrations(next.map((reg, index) => ({ ...reg, seed: index + 1 })));
     } catch {
       setRegistrations(previous);
       setError("Network error. Could not save the new order.");
@@ -3179,9 +3177,6 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
                   Status
                 </th>
                 <th className="px-md py-sm font-mono text-[0.7rem] uppercase text-ink-muted">
-                  Seed
-                </th>
-                <th className="px-md py-sm font-mono text-[0.7rem] uppercase text-ink-muted">
                   Actions
                 </th>
               </tr>
@@ -3273,7 +3268,6 @@ function RegistrationRow({
   onSelectToggle?: () => void;
   onUpdate: () => void;
 }) {
-  const [seed, setSeed] = useState(registration.seed?.toString() ?? "");
   const [address, setAddress] = useState(registration.address ?? "");
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
@@ -3342,10 +3336,6 @@ function RegistrationRow({
 
   async function handleWithdraw() {
     await patchRegistration({ status: "WITHDRAWN" });
-  }
-
-  async function handleSeed() {
-    await patchRegistration({ seed: seed ? Number(seed) : null });
   }
 
   async function handleAddress() {
@@ -3562,20 +3552,8 @@ function RegistrationRow({
            {registration.status}
          </span>
        </td>
-       <td className="px-md py-sm">
-         <div className="flex items-center gap-xs">
-           <input
-             className="w-16 border border-line bg-paper px-sm py-xs text-body-sm"
-             type="number"
-             value={seed}
-             onChange={(e) => setSeed(e.target.value)}
-             onBlur={handleSeed}
-             min={1}
-           />
-         </div>
-       </td>
-       <td className="px-md py-sm">
-         <div className="flex flex-col gap-xs">
+        <td className="px-md py-sm">
+          <div className="flex flex-col gap-xs">
            <div className="flex gap-xs">
               <button
                 className={`border border-accent px-sm py-xs text-[0.7rem] font-bold uppercase disabled:opacity-60 ${

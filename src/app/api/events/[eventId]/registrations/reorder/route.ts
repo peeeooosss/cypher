@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: Context) {
       for (const [index, id] of registrationIds.entries()) {
         await tx.registration.update({
           where: { id },
-          data: { callOrder: index + 1 },
+          data: { seed: index + 1 },
         });
       }
     });

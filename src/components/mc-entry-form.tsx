@@ -58,7 +58,7 @@ export function McEntryForm({ initialCode = "" }: { initialCode?: string }) {
           id="mc-code"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="XXXX-XXXX-XXXX"
+          placeholder="XXXX"
           autoComplete="off"
           autoCapitalize="characters"
           className="text-center font-mono uppercase tracking-[0.2em]"
