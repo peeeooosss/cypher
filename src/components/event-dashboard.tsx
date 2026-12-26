@@ -576,29 +576,29 @@ export function EventDashboard({ event: initialEvent }: { event: EventWithRelati
                   </button>
                 )}
 
-                {category.rounds.some((round) => round.type === "CYPHER") && (
+                {category.rounds.length > 0 && (
                   <button
                     className="mt-md border border-accent px-lg py-sm font-bold uppercase text-accent hover:bg-accent hover:text-paper disabled:opacity-60"
                     disabled={phaseAction !== null}
                     onClick={async () => {
-                      if (!window.confirm("Reset this category to Cypher? All phase results, brackets, scores, and withdrawals will be cleared. Registrations will be restored and reseeded.")) return;
-                       setPhaseAction(`${category.id}:reset`);
-                       try {
-                         const res = await fetch(`/api/categories/${category.id}/reset-cypher`, { method: "POST" });
-                         if (res.ok) {
-                           setNotice("Category reset to Cypher with registrations reseeded");
-                           await refreshControlRoom();
-                         } else {
-                           setNotice(await responseError(res, "Failed to reset category"));
-                         }
-                       } catch {
-                         setNotice("Network error. Please try again.");
-                       } finally {
-                         setPhaseAction(null);
-                       }
+                      if (!window.confirm(`Reset ${category.name}? All phase results, brackets, scores, advancement history, and withdrawals will be cleared. Registrations will be restored, reseeded, and the first phase will go live.`)) return;
+                      setPhaseAction(`${category.id}:reset`);
+                      try {
+                        const res = await fetch(`/api/categories/${category.id}/reset`, { method: "POST" });
+                        if (res.ok) {
+                          setNotice("Category reset — first phase is live");
+                          await refreshControlRoom();
+                        } else {
+                          setNotice(await responseError(res, "Failed to reset category"));
+                        }
+                      } catch {
+                        setNotice("Network error. Please try again.");
+                      } finally {
+                        setPhaseAction(null);
+                      }
                     }}
                   >
-                    {phaseAction === `${category.id}:reset` ? "Resetting..." : "Reset to Cypher"}
+                    {phaseAction === `${category.id}:reset` ? "Resetting..." : "Reset"}
                   </button>
                 )}
 
