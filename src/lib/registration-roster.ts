@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { CATEGORY_CALLING_ORDER } from "@/lib/registration-order";
 
 export type RegistrationRosterRow = {
+  callingOrder: number;
   registrationId: string;
   categoryId: string;
   categoryName: string;
@@ -54,7 +56,7 @@ export async function getEventRegistrations(eventId: string) {
         orderBy: { invitedAt: "asc" },
       },
     },
-    orderBy: [{ category: { name: "asc" } }, { createdAt: "asc" }],
+    orderBy: CATEGORY_CALLING_ORDER,
   });
 }
 
@@ -62,9 +64,13 @@ type EventRegistration = Awaited<ReturnType<typeof getEventRegistrations>>[numbe
 
 export function toRosterRows(registrations: EventRegistration[]): RegistrationRosterRow[] {
   const rows: RegistrationRosterRow[] = [];
+  const callingOrderByCategory = new Map<string, number>();
 
   for (const registration of registrations) {
+    const categoryCount = (callingOrderByCategory.get(registration.category.id) ?? 0) + 1;
+    callingOrderByCategory.set(registration.category.id, categoryCount);
     const shared = {
+      callingOrder: categoryCount,
       registrationId: registration.id,
       categoryId: registration.category.id,
       categoryName: registration.category.name,

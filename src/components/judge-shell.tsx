@@ -133,6 +133,7 @@ export function JudgeShell({ code, slotData: initialSlotData }: { code: string; 
 
     socket.on("phase:activated", () => fetchSlot());
     socket.on("phase:completed", () => fetchSlot());
+    socket.on("registrations_reordered", () => fetchSlot());
 
     return () => { socket.disconnect(); };
   }, [fetchSlot, code]);

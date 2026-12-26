@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { notFound, serverError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { CALLING_ORDER } from "@/lib/registration-order";
 
 type Context = { params: Promise<{ code: string }> };
 
@@ -34,7 +35,7 @@ export async function GET(_: Request, { params }: Context) {
           members: { where: { status: "ACCEPTED" }, select: { user: { select: { name: true, username: true } } } },
           dancerScores: { select: { roundFormatId: true, score: true, criteria: true, judgeSlotId: true, feedback: true } },
         },
-        orderBy: [{ seed: "asc" }, { createdAt: "asc" }],
+        orderBy: CALLING_ORDER,
       }),
       prisma.battleMatch.findMany({
         where: { categoryId: slot.categoryId },

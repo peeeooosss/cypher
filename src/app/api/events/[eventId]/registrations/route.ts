@@ -4,6 +4,7 @@ import { RegistrationStatus } from "@/generated/prisma/enums";
 import { forbidden, notFound, serverError, unauthorized } from "@/lib/api";
 import { getCurrentUser } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { CATEGORY_CALLING_ORDER } from "@/lib/registration-order";
 
 type EventRegistrationsContext = { params: Promise<{ eventId: string }> };
 
@@ -46,7 +47,7 @@ export async function GET(request: Request, { params }: EventRegistrationsContex
         members: { include: { user: { select: { id: true, name: true, username: true, whatsappNumber: true } } } },
         dancerScores: { select: { score: true } },
       },
-      orderBy: [{ category: { name: "asc" } }, { createdAt: "asc" }],
+      orderBy: CATEGORY_CALLING_ORDER,
     });
 
     return NextResponse.json(registrations);

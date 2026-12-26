@@ -435,6 +435,7 @@ model Registration {
   paidAt         DateTime?
   paidClaimedAt  DateTime?
   seed           Int?
+  callOrder      Int?
   style          String?
   crew           String?
   choreographerName String?
@@ -466,6 +467,7 @@ model Registration {
 
   @@unique([userId, categoryId])
   @@index([categoryId, status])
+  @@index([categoryId, callOrder])
 }
 
 model RegistrationMember {

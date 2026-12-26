@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, FormEvent } from "react";
+import { useState, useEffect, useCallback, useRef, FormEvent, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { io } from "socket.io-client";
@@ -145,6 +145,7 @@ type RegistrationRow = {
   categoryId: string;
   status: RegistrationStatus;
   seed: number | null;
+  callOrder: number | null;
   style: string | null;
   crew: string | null;
   experience: string | null;
@@ -2771,6 +2772,19 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkTemplateId, setBulkTemplateId] = useState("");
   const [bulkMessage, setBulkMessage] = useState("");
+  const [dragArmedId, setDragArmedId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const busyDepthRef = useRef(0);
+
+  const beginBusy = useCallback(() => {
+    busyDepthRef.current += 1;
+  }, []);
+
+  const endBusy = useCallback(() => {
+    busyDepthRef.current = Math.max(0, busyDepthRef.current - 1);
+  }, []);
 
   useEffect(() => {
     if (!categoryId) return;
@@ -2801,6 +2815,7 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
     if (!categoryId) return;
     let cancelled = false;
     const load = async () => {
+      if (busyDepthRef.current > 0) return;
       try {
         const res = await fetch(`/api/events/${event.id}/registrations?categoryId=${categoryId}`);
         if (!res.ok) {
@@ -2808,7 +2823,7 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
           return;
         }
         const data = await res.json();
-        if (!cancelled && Array.isArray(data)) {
+        if (!cancelled && busyDepthRef.current === 0 && Array.isArray(data)) {
           setRegistrations(data);
           setError("");
         }
@@ -2854,6 +2869,77 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
     } finally {
       setExporting(false);
     }
+  }
+
+  const serialById = new Map(registrations.map((reg, index) => [reg.id, index + 1]));
+  const searchActive = searchQuery.trim().length > 0;
+
+  async function reorderRegistrations(fromId: string, toId: string) {
+    const fromIndex = registrations.findIndex((r) => r.id === fromId);
+    const toIndex = registrations.findIndex((r) => r.id === toId);
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+
+    const previous = registrations;
+    const next = [...registrations];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+
+    beginBusy();
+    setReordering(true);
+    setRegistrations(next);
+    setError("");
+    try {
+      const res = await fetch(`/api/events/${event.id}/registrations/reorder`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categoryId, registrationIds: next.map((r) => r.id) }),
+      });
+      if (!res.ok) {
+        setRegistrations(previous);
+        setError(await responseError(res, "Could not save the new order. Please try again."));
+        return;
+      }
+      setRegistrations(next.map((reg, index) => ({ ...reg, callOrder: index + 1 })));
+    } catch {
+      setRegistrations(previous);
+      setError("Network error. Could not save the new order.");
+    } finally {
+      setReordering(false);
+      endBusy();
+    }
+  }
+
+  function handleRowDragStart(e: DragEvent<HTMLTableRowElement>, id: string) {
+    if (searchActive || reordering) {
+      e.preventDefault();
+      return;
+    }
+    beginBusy();
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+    setDraggingId(id);
+  }
+
+  function handleRowDragOver(e: DragEvent<HTMLTableRowElement>, id: string) {
+    if (!draggingId || draggingId === id) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDragOverId(id);
+  }
+
+  function handleRowDrop(e: DragEvent<HTMLTableRowElement>, targetId: string) {
+    e.preventDefault();
+    const fromId = draggingId ?? e.dataTransfer.getData("text/plain");
+    setDragOverId(null);
+    if (!fromId || fromId === targetId) return;
+    void reorderRegistrations(fromId, targetId);
+  }
+
+  function handleRowDragEnd() {
+    endBusy();
+    setDraggingId(null);
+    setDragOverId(null);
+    setDragArmedId(null);
   }
 
   const filteredRegistrations = registrations.filter((reg) => {
@@ -2958,6 +3044,9 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
         <span className="text-body-sm text-ink-muted">
           ({filteredRegistrations.length} / {registrations.length} registrations)
         </span>
+        <span className="font-mono text-[0.65rem] uppercase text-ink-muted">
+          {searchActive ? "Clear search to drag order" : reordering ? "Saving order..." : "Drag ⠿ to set calling order"}
+        </span>
         {error ? <span className="text-body-sm text-accent">{error}</span> : null}
         <button
           className="ml-auto border border-accent bg-accent px-md py-sm font-mono text-[0.7rem] font-bold uppercase tracking-[0.15em] text-paper transition-opacity hover:opacity-80 disabled:cursor-wait disabled:opacity-60"
@@ -3046,6 +3135,10 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
                     aria-label="Select all"
                   />
                 </th>
+                <th className="px-md py-sm font-mono text-[0.7rem] uppercase text-ink-muted" aria-label="Reorder" />
+                <th className="px-md py-sm font-mono text-[0.7rem] uppercase text-ink-muted">
+                  #
+                </th>
                 <th className="px-md py-sm font-mono text-[0.7rem] uppercase text-ink-muted">
                   Entry / roster
                 </th>
@@ -3102,6 +3195,17 @@ function RegistrationsTab({ event }: { event: EventWithRelations }) {
                   categoryName={event.categories.find((c) => c.id === categoryId)?.name ?? ""}
                   selected={selectedIds.has(reg.id)}
                   onSelectToggle={() => toggleSelect(reg.id)}
+                  serial={serialById.get(reg.id) ?? 1}
+                  dragDisabled={searchActive || reordering}
+                  dragArmed={dragArmedId === reg.id}
+                  dragging={draggingId === reg.id}
+                  dropTarget={dragOverId === reg.id}
+                  onDragHandleDown={() => setDragArmedId(reg.id)}
+                  onDragHandleUp={() => setDragArmedId(null)}
+                  onRowDragStart={(e) => handleRowDragStart(e, reg.id)}
+                  onRowDragOver={(e) => handleRowDragOver(e, reg.id)}
+                  onRowDrop={(e) => handleRowDrop(e, reg.id)}
+                  onRowDragEnd={handleRowDragEnd}
                   onUpdate={() => {
                     const url = `/api/events/${event.id}/registrations?categoryId=${categoryId}`;
                     fetch(url)
@@ -3137,6 +3241,17 @@ function RegistrationRow({
   event,
   selected = false,
   categoryName,
+  serial,
+  dragDisabled = false,
+  dragArmed = false,
+  dragging = false,
+  dropTarget = false,
+  onDragHandleDown,
+  onDragHandleUp,
+  onRowDragStart,
+  onRowDragOver,
+  onRowDrop,
+  onRowDragEnd,
   onSelectToggle,
   onUpdate,
 }: {
@@ -3144,6 +3259,17 @@ function RegistrationRow({
   event: EventWithRelations;
   selected?: boolean;
   categoryName?: string;
+  serial?: number;
+  dragDisabled?: boolean;
+  dragArmed?: boolean;
+  dragging?: boolean;
+  dropTarget?: boolean;
+  onDragHandleDown?: () => void;
+  onDragHandleUp?: () => void;
+  onRowDragStart?: (e: DragEvent<HTMLTableRowElement>) => void;
+  onRowDragOver?: (e: DragEvent<HTMLTableRowElement>) => void;
+  onRowDrop?: (e: DragEvent<HTMLTableRowElement>) => void;
+  onRowDragEnd?: () => void;
   onSelectToggle?: () => void;
   onUpdate: () => void;
 }) {
@@ -3309,7 +3435,14 @@ function RegistrationRow({
 
   return (
     <>
-    <tr className="border-b border-line hover:bg-paper-soft">
+    <tr
+      className={`border-b border-line hover:bg-paper-soft ${dragging ? "opacity-50" : ""} ${dropTarget ? "border-t-2 border-t-accent" : ""}`}
+      draggable={dragArmed && !dragDisabled}
+      onDragStart={onRowDragStart}
+      onDragOver={onRowDragOver}
+      onDrop={onRowDrop}
+      onDragEnd={onRowDragEnd}
+    >
       {onSelectToggle && (
         <td className="px-md py-sm">
           <input
@@ -3321,6 +3454,19 @@ function RegistrationRow({
           />
         </td>
       )}
+        <td className="px-md py-sm">
+          <span
+            className={`select-none font-mono text-body-sm ${dragDisabled ? "text-ink-muted/40" : "cursor-grab text-ink-muted hover:text-accent"}`}
+            title={dragDisabled ? "Clear search to reorder" : "Drag to reorder"}
+            onMouseDown={() => { if (!dragDisabled) onDragHandleDown?.(); }}
+            onMouseUp={() => onDragHandleUp?.()}
+          >
+            ⠿
+          </span>
+        </td>
+        <td className="px-md py-sm font-mono text-body-sm text-ink-muted">
+          {serial ?? "—"}
+        </td>
         <td className="px-md py-sm">
           <p className="font-bold uppercase">{registration.teamName ?? registration.user.name ?? "—"}</p>
           {registration.members && registration.members.length > 0 ? (

@@ -15,6 +15,7 @@ export function statusLabel(row: LabelRow): string {
 }
 
 const COLUMNS = [
+  { header: "CALLING #", width: 12 },
   { header: "NAME", width: 24 },
   { header: "PHONE", width: 16 },
   { header: "EMAIL", width: 28 },
@@ -33,6 +34,7 @@ const COLUMNS = [
 
 function sheetRows(rows: RegistrationRosterRow[]) {
   return rows.map((row) => ({
+    "CALLING #": row.callingOrder,
     NAME: row.name ?? (row.username ? `@${row.username}` : "—"),
     PHONE: row.phone ?? "",
     EMAIL: row.email ?? "",

@@ -322,6 +322,7 @@ export function McPortal() {
     socket.on("phase_completed", refresh);
     socket.on("bracket_generated", refresh);
     socket.on("registration_done", refresh);
+    socket.on("registrations_reordered", refresh);
     return () => {
       cancelled = true;
       socket.disconnect();

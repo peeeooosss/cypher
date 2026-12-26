@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { CALLING_ORDER } from "@/lib/registration-order";
 
 export async function clearCategoryCompetitionData(
   transaction: Prisma.TransactionClient,
@@ -32,7 +33,7 @@ export async function restoreCategoryRegistrations(
 ) {
   const registrations = await transaction.registration.findMany({
     where: { categoryId },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: CALLING_ORDER,
     select: { id: true },
   });
 

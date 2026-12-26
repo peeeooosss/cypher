@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { JudgeShell } from "@/components/judge-shell";
+import { CALLING_ORDER } from "@/lib/registration-order";
 
 type PageParams = { params: Promise<{ code: string }> };
 
@@ -52,7 +53,7 @@ export default async function JudgeCodePage({ params }: PageParams) {
         members: { where: { status: "ACCEPTED" }, select: { user: { select: { name: true, username: true } } } },
         dancerScores: { select: { roundFormatId: true, score: true, criteria: true, judgeSlotId: true, feedback: true } },
       },
-      orderBy: [{ seed: "asc" }, { createdAt: "asc" }],
+      orderBy: CALLING_ORDER,
     }),
     prisma.battleMatch.findMany({
       where: { categoryId: slot.categoryId },

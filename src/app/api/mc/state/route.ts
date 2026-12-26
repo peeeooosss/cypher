@@ -3,6 +3,7 @@ import { forbidden, serverError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getStaffSession } from "@/lib/staff-codes";
 import { isBattleType } from "@/lib/event-types";
+import { compareCallingOrder } from "@/lib/registration-order";
 
 const laneInclude = {
   select: {
@@ -47,6 +48,7 @@ function lanePayload(corner: string, registrationId: string | null, reg: LaneReg
 
 type RosterRow = {
   id: string;
+  callOrder: number | null;
   createdAt: Date;
   name: string;
   memberNames: string[];
@@ -60,9 +62,7 @@ type RosterRow = {
 };
 
 function rosterOf(regs: RosterRow[]): RosterRow[] {
-  return [...regs].sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
-  );
+  return [...regs].sort(compareCallingOrder);
 }
 
 export async function GET() {
@@ -137,6 +137,7 @@ export async function GET() {
         musicFileName: true,
         musicFileUrl: true,
         seed: true,
+        callOrder: true,
         status: true,
         mcDoneAt: true,
         createdAt: true,
@@ -151,6 +152,7 @@ export async function GET() {
     for (const reg of registrations) {
       const row: RosterRow = {
         id: reg.id,
+        callOrder: reg.callOrder,
         createdAt: reg.createdAt,
         name: reg.teamName ?? reg.user.name ?? (reg.user.username ? `@${reg.user.username}` : "Unnamed"),
         memberNames: reg.members.map(

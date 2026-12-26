@@ -175,6 +175,10 @@ export type RegistrationDoneData = {
   done: boolean;
 };
 
+export type RegistrationsReorderedData = {
+  categoryId: string;
+};
+
 export interface ServerToClientEvents {
   match_live: (data: MatchLiveData) => void;
   score_submitted: (data: ScoreSubmittedData) => void;
@@ -182,6 +186,7 @@ export interface ServerToClientEvents {
   score_locked: (data: ScoreLockedData) => void;
   registration_withdrawn: (data: RegistrationWithdrawnData) => void;
   registration_done: (data: RegistrationDoneData) => void;
+  registrations_reordered: (data: RegistrationsReorderedData) => void;
   phase_activated: (data: PhaseActivatedData) => void;
   phase_completed: (data: PhaseCompletedData) => void;
   bracket_generated: (data: BracketGeneratedData) => void;
