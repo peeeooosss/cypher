@@ -18,6 +18,7 @@ import {
 } from "../src/lib/live-match";
 import { sectionTotal } from "../src/lib/scoring-sections";
 import { bornToDanceCriteriaSchema, bornToDanceTotal, type BornToDanceCriteria } from "../src/lib/born-to-dance-scoring";
+import { MC_SESSION_COOKIE, verifyStaffSessionValue } from "../src/lib/staff-codes";
 import { SectionScoresSchema } from "../src/lib/socket/types";
 import {
   JoinRoomSchema,
@@ -107,8 +108,9 @@ const dancerScoreSchema = z.object({
 
 type JudgeSocketData = { type: "judge"; slotId: string; eventId: string };
 type OrganizerSocketData = { type: "organizer"; userId: string };
+type StaffSocketData = { type: "staff"; eventId: string; codeId: string; role: "MC" | "HOST" };
 type SpectatorSocketData = { type: "spectator" };
-type SocketUser = JudgeSocketData | OrganizerSocketData | SpectatorSocketData;
+type SocketUser = JudgeSocketData | OrganizerSocketData | StaffSocketData | SpectatorSocketData;
 
 function parseCookies(header: string | undefined) {
   return Object.fromEntries(
@@ -170,6 +172,19 @@ io.use(async (socket, next) => {
       return;
     }
 
+    const staffCookie = parseCookies(socket.request.headers.cookie)[MC_SESSION_COOKIE];
+    const staffSession = await verifyStaffSessionValue(staffCookie);
+    if (staffSession) {
+      socket.data.user = {
+        type: "staff",
+        eventId: staffSession.eventId,
+        codeId: staffSession.codeId,
+        role: staffSession.role,
+      } as StaffSocketData;
+      next();
+      return;
+    }
+
     const token = await getToken({
       req: {
         headers: socket.request.headers,
@@ -195,6 +210,10 @@ io.use(async (socket, next) => {
 io.on("connection", (socket) => {
   const user = socket.data.user as SocketUser;
 
+  if (user.type === "staff") {
+    void socket.join(`event:${user.eventId}`);
+  }
+
   // ---- New battle-flow events ----
 
   socket.on("join_event_room", async (payload: unknown, acknowledge?: (response: { ok: boolean; error?: string }) => void) => {
@@ -204,6 +223,8 @@ io.on("connection", (socket) => {
 
     if (user.type === "judge") {
       if (user.eventId !== eventId) { acknowledge?.({ ok: false, error: "Code is not valid for this event" }); return; }
+    } else if (user.type === "staff") {
+      if (user.eventId !== eventId) { acknowledge?.({ ok: false, error: "Staff code is not valid for this event" }); return; }
     } else if (user.type === "organizer") {
       const event = await prisma.event.findUnique({ where: { id: eventId }, select: { organizerId: true } });
       if (!event || event.organizerId !== user.userId) { acknowledge?.({ ok: false, error: "Only the organizer can join this event" }); return; }
@@ -498,6 +519,8 @@ io.on("connection", (socket) => {
 
     if (user.type === "judge") {
       if (user.eventId !== parsed.data.eventId) { acknowledge?.({ error: "Code is not valid for this event" }); return; }
+    } else if (user.type === "staff") {
+      if (user.eventId !== parsed.data.eventId) { acknowledge?.({ error: "Staff code is not valid for this event" }); return; }
     } else if (user.type === "organizer") {
       const event = await prisma.event.findUnique({ where: { id: parsed.data.eventId }, select: { organizerId: true } });
       if (!event || event.organizerId !== user.userId) { acknowledge?.({ error: "Only the organizer can join this event" }); return; }

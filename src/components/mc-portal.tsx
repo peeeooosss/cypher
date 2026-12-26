@@ -50,6 +50,7 @@ type Participant = {
   crew: string | null;
   seed: number | null;
   status: string;
+  done: boolean;
 };
 type Category = {
   id: string;
@@ -206,7 +207,7 @@ function CategoryCard({
       </div>
       <p className="mt-xs text-body-sm text-ink-muted">{phaseLineOf(category)}</p>
       <p className="mt-sm font-mono text-[0.65rem] uppercase text-ink-muted">
-        {category.participants.length} registered
+        {category.participants.length} registered · {category.participants.filter((p) => p.done).length} done
       </p>
       <p className="mt-sm break-words text-body-sm">
         {currentNames ? (
@@ -226,6 +227,52 @@ export function McPortal() {
   const [error, setError] = useState("");
   const [categoryQueries, setCategoryQueries] = useState<Record<string, string>>({});
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [doneBusy, setDoneBusy] = useState<Set<string>>(new Set());
+
+  async function toggleDone(participant: Participant, categoryId: string) {
+    const next = !participant.done;
+    setDoneBusy((prev) => new Set(prev).add(participant.id));
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            categories: prev.categories.map((c) =>
+              c.id === categoryId
+                ? { ...c, participants: c.participants.map((p) => (p.id === participant.id ? { ...p, done: next } : p)) }
+                : c,
+            ),
+          }
+        : prev,
+    );
+    try {
+      const res = await fetch("/api/mc/registration-done", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ registrationId: participant.id, done: next }),
+      });
+      if (!res.ok) throw new Error("request failed");
+    } catch {
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              categories: prev.categories.map((c) =>
+                c.id === categoryId
+                  ? { ...c, participants: c.participants.map((p) => (p.id === participant.id ? { ...p, done: participant.done } : p)) }
+                  : c,
+              ),
+            }
+          : prev,
+      );
+      toast("Could not mark done — try again", "error");
+    } finally {
+      setDoneBusy((prev) => {
+        const s = new Set(prev);
+        s.delete(participant.id);
+        return s;
+      });
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -274,6 +321,7 @@ export function McPortal() {
     socket.on("phase_activated", refresh);
     socket.on("phase_completed", refresh);
     socket.on("bracket_generated", refresh);
+    socket.on("registration_done", refresh);
     return () => {
       cancelled = true;
       socket.disconnect();
@@ -408,6 +456,9 @@ export function McPortal() {
               )
             : category.matches;
 
+          const serialById = new Map(category.participants.map((p, i) => [p.id, i + 1]));
+          const doneCount = category.participants.filter((p) => p.done).length;
+
           const phaseLine = phaseLineOf(category);
 
           const noBattle = NO_BATTLE_ROUND.includes(category.activePhase?.type ?? "");
@@ -494,7 +545,7 @@ export function McPortal() {
               <div className="mt-lg">
                 <div className="flex flex-wrap items-center justify-between gap-sm">
                   <p className="text-body-xs font-bold uppercase tracking-[0.2em] text-accent">
-                    All artists ({category.participants.length}) · registration order
+                    All artists ({category.participants.length}) · registration order · {doneCount} done
                   </p>
                   {needle ? (
                     <p className="text-body-xs text-ink-muted">{visibleParticipants.length} matching</p>
@@ -509,18 +560,27 @@ export function McPortal() {
                     {visibleParticipants.map((p) => (
                       <li
                         key={p.id}
-                        className="flex items-center gap-sm rounded border border-line bg-paper px-2.5 py-1.5"
+                        className={`flex items-center gap-sm rounded border px-2.5 py-1.5 ${
+                          p.done ? "border-success/50 bg-success/10" : "border-line bg-paper"
+                        }`}
                       >
-                        <span className="w-8 shrink-0 text-right font-mono text-xs text-accent">
-                          {p.seed != null ? `#${p.seed}` : "—"}
+                        <span className="w-8 shrink-0 text-right font-mono text-xs font-bold text-accent">
+                          {serialById.get(p.id) ?? "—"}.
                         </span>
                         <span className="min-w-0 flex-1">
                           <span
                             className={`block break-words text-body-sm ${
-                              p.status === "WITHDRAWN" ? "text-ink-muted line-through" : "text-ink"
+                              p.status === "WITHDRAWN"
+                                ? "text-ink-muted line-through"
+                                : p.done
+                                  ? "text-ink-muted"
+                                  : "text-ink"
                             }`}
                           >
                             {p.name}
+                            {p.seed != null ? (
+                              <span className="ml-1 font-mono text-[0.6rem] text-ink-muted">#{p.seed}</span>
+                            ) : null}
                           </span>
                           {p.memberNames.length > 1 ? (
                             <span className="block break-words text-[0.65rem] text-ink-muted">{p.memberNames.join(" · ")}</span>
@@ -528,7 +588,23 @@ export function McPortal() {
                             <span className="block break-words text-[0.65rem] uppercase text-ink-muted">{p.crew}</span>
                           ) : null}
                         </span>
-                        <Badge tone={entryTone(p.status)}>{p.status}</Badge>
+                        {p.status === "CONFIRMED" ? (
+                          <button
+                            type="button"
+                            onClick={() => void toggleDone(p, category.id)}
+                            disabled={doneBusy.has(p.id)}
+                            aria-label={`Mark ${p.name} done`}
+                            className={`shrink-0 border px-2 py-1 font-mono text-[0.6rem] font-bold uppercase tracking-wide transition-colors disabled:opacity-60 ${
+                              p.done
+                                ? "border-success bg-success text-paper"
+                                : "border-line-strong text-ink hover:border-success hover:text-success"
+                            }`}
+                          >
+                            {p.done ? "Done ✓" : "Done"}
+                          </button>
+                        ) : (
+                          <Badge tone={entryTone(p.status)}>{p.status}</Badge>
+                        )}
                       </li>
                     ))}
                   </ul>

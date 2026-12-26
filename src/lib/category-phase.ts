@@ -41,6 +41,7 @@ export async function restoreCategoryRegistrations(
       where: { id: registration.id },
       data: {
         status: "CONFIRMED",
+        mcDoneAt: null,
         ...(reseed ? { seed: index + 1 } : {}),
       },
     });

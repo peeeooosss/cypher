@@ -56,6 +56,7 @@ type RosterRow = {
   musicFileUrl: string | null;
   seed: number | null;
   status: string;
+  done: boolean;
 };
 
 function rosterOf(regs: RosterRow[]): RosterRow[] {
@@ -137,6 +138,7 @@ export async function GET() {
         musicFileUrl: true,
         seed: true,
         status: true,
+        mcDoneAt: true,
         createdAt: true,
         user: { select: { name: true, username: true } },
         members: {
@@ -160,6 +162,7 @@ export async function GET() {
         musicFileUrl: reg.musicFileUrl,
         seed: reg.seed,
         status: reg.status,
+        done: reg.mcDoneAt != null,
       };
       const list = participantsByCategory.get(reg.categoryId) ?? [];
       list.push(row);

@@ -56,14 +56,7 @@ export type StaffSession = {
   role: StaffRole;
 };
 
-export async function getStaffSession(): Promise<StaffSession | null> {
-  let raw: string | undefined;
-  try {
-    const store = await cookies();
-    raw = store.get(MC_SESSION_COOKIE)?.value;
-  } catch {
-    return null;
-  }
+export async function verifyStaffSessionValue(raw: string | undefined): Promise<StaffSession | null> {
   if (!raw) return null;
 
   let decoded: string;
@@ -100,4 +93,15 @@ export async function getStaffSession(): Promise<StaffSession | null> {
     label: code.label,
     role: (code.role === "HOST" ? "HOST" : "MC") as StaffRole,
   };
+}
+
+export async function getStaffSession(): Promise<StaffSession | null> {
+  let raw: string | undefined;
+  try {
+    const store = await cookies();
+    raw = store.get(MC_SESSION_COOKIE)?.value;
+  } catch {
+    return null;
+  }
+  return verifyStaffSessionValue(raw);
 }

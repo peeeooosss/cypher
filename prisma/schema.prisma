@@ -451,6 +451,7 @@ model Registration {
   experience     String?
   socialHandle   String?
   referral       String?
+  mcDoneAt       DateTime?
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   category       Category             @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   members        RegistrationMember[]

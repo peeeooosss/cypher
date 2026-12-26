@@ -169,12 +169,19 @@ export type PhaseCompletedData = z.infer<typeof PhaseCompletedPayload>;
 export type BracketGeneratedData = z.infer<typeof BracketGeneratedPayload>;
 export type LeaderboardUpdateData = z.infer<typeof LeaderboardUpdatePayload>;
 
+export type RegistrationDoneData = {
+  categoryId: string;
+  registrationId: string;
+  done: boolean;
+};
+
 export interface ServerToClientEvents {
   match_live: (data: MatchLiveData) => void;
   score_submitted: (data: ScoreSubmittedData) => void;
   match_complete: (data: MatchCompleteData) => void;
   score_locked: (data: ScoreLockedData) => void;
   registration_withdrawn: (data: RegistrationWithdrawnData) => void;
+  registration_done: (data: RegistrationDoneData) => void;
   phase_activated: (data: PhaseActivatedData) => void;
   phase_completed: (data: PhaseCompletedData) => void;
   bracket_generated: (data: BracketGeneratedData) => void;
